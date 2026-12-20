@@ -1,0 +1,220 @@
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
+const ALLOWED_ORIGIN = "https://novelty-delices.onrender.com";
+const SESSION_TTL = 60 * 60 * 12;
+const ITERATIONS = 210000;
+
+function response(data, status = 200, origin = ALLOWED_ORIGIN, extra = {}) {
+  return new Response(JSON.stringify(data), { status, headers: {
+    ...JSON_HEADERS, "access-control-allow-origin": origin,
+    "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, authorization",
+    "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "vary": "Origin", "cache-control": "no-store", ...extra
+  }});
+}
+function fail(message, status = 400, origin) { return response({ error: message }, status, origin); }
+function b64url(bytes) {
+  let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function fromB64url(s) { return Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0)); }
+async function sha256(text) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)); }
+async function passwordHash(password, salt, iterations = ITERATIONS) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name:"PBKDF2", hash:"SHA-256", salt:fromB64url(salt), iterations }, key, 256);
+  return b64url(bits);
+}
+async function sign(payload, secret) {
+  const head = b64url(new TextEncoder().encode(JSON.stringify({alg:"HS256",typ:"JWT"})));
+  const body = b64url(new TextEncoder().encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(head+"."+body));
+  return head+"."+body+"."+b64url(sig);
+}
+async function verify(token, secret) {
+  try {
+    const [h,p,s] = token.split(".");
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name:"HMAC",hash:"SHA-256"}, false, ["verify"]);
+    const ok = await crypto.subtle.verify("HMAC", key, fromB64url(s), new TextEncoder().encode(h+"."+p));
+    const data = JSON.parse(new TextDecoder().decode(fromB64url(p)));
+    return ok && data.exp > Math.floor(Date.now()/1000) ? data : null;
+  } catch { return null; }
+}
+function id() { return crypto.randomUUID(); }
+async function body(request) { try { return await request.json(); } catch { return null; } }
+function clean(value, max=500) { return String(value ?? "").trim().slice(0,max); }
+async function requireAdmin(request, env) {
+  const auth = request.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token || !env.SESSION_SECRET) return null;
+  return await verify(token, env.SESSION_SECRET);
+}
+async function route(request, env, origin) {
+  const url = new URL(request.url), path = url.pathname.replace(/\/+$/,"") || "/";
+  if (request.method === "OPTIONS") return new Response(null,{status:204,headers:{
+    "access-control-allow-origin":origin,"access-control-allow-credentials":"true",
+    "access-control-allow-headers":"content-type, authorization","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","vary":"Origin"
+  }});
+  if (!env.DB) return fail("D1 binding DB is missing",500,origin);
+
+  if (path === "/api/health" && request.method === "GET") {
+    const r = await env.DB.prepare("SELECT COUNT(*) AS admins FROM admins").first();
+    return response({ok:true,service:"NOVELTY DÉLICES API",adminCount:r.admins},200,origin);
+  }
+  if (path === "/api/auth/bootstrap" && request.method === "POST") {
+    const input = await body(request);
+    if (!input || !env.BOOTSTRAP_SECRET) return fail("Bootstrap is not configured",503,origin);
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM admins").first();
+    if (count.n !== 0) return fail("Initial setup is already closed",409,origin);
+    if (clean(input.secret,300) !== env.BOOTSTRAP_SECRET) return fail("Invalid setup secret",403,origin);
+    const email = clean(input.email,254).toLowerCase(), password = String(input.password || "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 200)
+      return fail("Use a valid email and a password of at least 12 characters",400,origin);
+    const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    const hash = await passwordHash(password,salt);
+    await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) VALUES (?,?,?,?,?)")
+      .bind(id(),email,hash,salt,ITERATIONS).run();
+    return response({ok:true,message:"Admin created. Sign in now."},201,origin);
+  }
+  if (path === "/api/auth/login" && request.method === "POST") {
+    const input = await body(request);
+    if (!input) return fail("Invalid request",400,origin);
+    const ip = request.headers.get("cf-connecting-ip") || "unknown";
+    const ipHash = b64url(await sha256(ip));
+    const now = Math.floor(Date.now()/1000), window = 900;
+    const attempt = await env.DB.prepare("SELECT window_started_at, attempts FROM auth_attempts WHERE ip_hash=?").bind(ipHash).first();
+    if (attempt && now-attempt.window_started_at < window && attempt.attempts >= 8) return fail("Too many attempts. Try again later.",429,origin);
+    if (!attempt || now-attempt.window_started_at >= window) {
+      await env.DB.prepare("INSERT INTO auth_attempts(ip_hash,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET window_started_at=excluded.window_started_at,attempts=1").bind(ipHash,now).run();
+    } else {
+      await env.DB.prepare("UPDATE auth_attempts SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
+    }
+    const email = clean(input.email,254).toLowerCase();
+    const admin = await env.DB.prepare("SELECT id,email,password_hash,salt,iterations FROM admins WHERE email=?").bind(email).first();
+    if (!admin || await passwordHash(String(input.password||""),admin.salt,admin.iterations) !== admin.password_hash)
+      return fail("Email or password is incorrect",401,origin);
+    await env.DB.prepare("DELETE FROM auth_attempts WHERE ip_hash=?").bind(ipHash).run();
+    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return fail("Session secret is not configured",503,origin);
+    const token = await sign({sub:admin.id,email:admin.email,exp:now+SESSION_TTL},env.SESSION_SECRET);
+    return response({ok:true,token,expiresIn:SESSION_TTL,admin:{email:admin.email}},200,origin);
+  }
+
+  const admin = await requireAdmin(request,env);
+  const isAdmin = !!admin;
+  if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
+
+  if (path === "/api/products" && request.method === "GET") {
+    const rows = await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/products" && request.method === "GET") {
+    const rows = await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/products" && request.method === "POST") {
+    const x = await body(request); if (!x) return fail("Invalid product",400,origin);
+    const name = clean(x.name_ar,180); const price = Number(x.price);
+    if (!name || !Number.isFinite(price) || price < 0) return fail("Arabic name and valid price are required",400,origin);
+    const productId=id();
+    await env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)")
+      .bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1).run();
+    return response({ok:true,id:productId},201,origin);
+  }
+  const productMatch = path.match(/^\/api\/admin\/products\/([\w-]+)$/);
+  if (productMatch && request.method === "PUT") {
+    const x=await body(request); if (!x) return fail("Invalid product",400,origin);
+    const price=Number(x.price); if (!clean(x.name_ar,180)||!Number.isFinite(price)||price<0) return fail("Invalid product fields",400,origin);
+    const r=await env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?")
+      .bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes},200,origin);
+  }
+  if (productMatch && request.method === "DELETE") {
+    const r=await env.DB.prepare("DELETE FROM products WHERE id=?").bind(productMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes},200,origin);
+  }
+
+  if (path === "/api/orders" && request.method === "POST") {
+    const x=await body(request); if (!x) return fail("Invalid order",400,origin);
+    const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
+    if (!name || !phone || !JSON.parse(items).length) return fail("Name, phone and order items are required",400,origin);
+    const orderId=id();
+    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
+      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,Math.max(0,Number(x.total)||0)).run();
+    return response({ok:true,id:orderId,status:"pending"},201,origin);
+  }
+  if (path === "/api/admin/orders" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  const orderMatch=path.match(/^\/api\/admin\/orders\/([\w-]+)$/);
+  if (orderMatch && request.method === "PATCH") {
+    const x=await body(request), status=clean(x?.status,30);
+    if (!["pending","confirmed","preparing","completed","cancelled"].includes(status)) return fail("Invalid status",400,origin);
+    const r=await env.DB.prepare("UPDATE orders SET status=? WHERE id=?").bind(status,orderMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes},200,origin);
+  }
+
+  if (path === "/api/reviews" && request.method === "POST") {
+    const x=await body(request); if (!x) return fail("Invalid review",400,origin);
+    const name=clean(x.customer_name,160), comment=clean(x.comment,3000), rating=Number(x.rating);
+    if (!name||!comment||!Number.isInteger(rating)||rating<1||rating>5) return fail("Name, comment and rating from 1 to 5 are required",400,origin);
+    const reviewId=id();
+    await env.DB.prepare("INSERT INTO reviews(id,customer_name,email,rating,comment,status) VALUES(?,?,?,?,?,'pending')")
+      .bind(reviewId,name,clean(x.email,254)||null,rating,comment).run();
+    return response({ok:true,id:reviewId,status:"pending"},201,origin);
+  }
+  if (path === "/api/reviews" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,customer_name,rating,comment,created_at FROM reviews WHERE status='approved' ORDER BY created_at DESC LIMIT 100").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/reviews" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM reviews ORDER BY created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  const reviewMatch=path.match(/^\/api\/admin\/reviews\/([\w-]+)$/);
+  if (reviewMatch && request.method === "PATCH") {
+    const x=await body(request), status=clean(x?.status,30);
+    if (!["pending","approved","rejected"].includes(status)) return fail("Invalid review status",400,origin);
+    const r=await env.DB.prepare("UPDATE reviews SET status=? WHERE id=?").bind(status,reviewMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes},200,origin);
+  }
+
+  if (path === "/api/settings" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT key,value FROM settings").all();
+    return response({settings:Object.fromEntries(rows.results.map(x=>[x.key,x.value]))},200,origin);
+  }
+  if (path === "/api/admin/settings" && request.method === "PUT") {
+    const x=await body(request); if (!x || typeof x!=="object" || Array.isArray(x)) return fail("Invalid settings",400,origin);
+    const allowed=["whatsapp","email","delivery_fee","business_address"];
+    const statements=Object.entries(x).filter(([k,v])=>allowed.includes(k)&&["string","number"].includes(typeof v))
+      .map(([k,v])=>env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(k,String(v).slice(0,1000)));
+    if (statements.length) await env.DB.batch(statements);
+    return response({ok:true,saved:statements.length},200,origin);
+  }
+
+  if (path === "/api/admin/media" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM media ORDER BY created_at DESC").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/media" && request.method === "POST") {
+    const x=await body(request); if (!x) return fail("Invalid media metadata",400,origin);
+    const key=clean(x.file_key,500), type=clean(x.media_type,30);
+    if (!key||!["image","video"].includes(type)) return fail("file_key and media_type image/video are required",400,origin);
+    const mediaId=id();
+    await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,type).run();
+    return response({ok:true,id:mediaId},201,origin);
+  }
+  const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
+  if (mediaMatch && request.method === "DELETE") {
+    const r=await env.DB.prepare("DELETE FROM media WHERE id=?").bind(mediaMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes},200,origin);
+  }
+  return fail("Not found",404,origin);
+}
+export default {
+  async fetch(request,env) {
+    const origin=request.headers.get("origin") || "";
+    if (origin && origin !== ALLOWED_ORIGIN) return new Response("Origin not allowed",{status:403});
+    try { return await route(request,env,ALLOWED_ORIGIN); }
+    catch (e) { return response({error:"Server error",detail:env.ENVIRONMENT==="development"?String(e):undefined},500,ALLOWED_ORIGIN); }
+  }
+};

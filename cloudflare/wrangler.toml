@@ -1,0 +1,8 @@
+name = "novelty-delices-api"
+main = "worker.js"
+compatibility_date = "2026-12-20"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "novelty-delices"
+database_id = "05f6ea8d-6b22-425d-85f1-66dd201ba609"

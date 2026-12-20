@@ -1,0 +1,18 @@
+# NOVELTY DÉLICES
+
+Trilingual, mobile-first storefront/PWA starter for NOVELTY DÉLICES, based in Constantine and receiving inquiries across Algeria.
+
+## Files
+- `index.html`: storefront structure
+- `styles.css`: responsive burgundy, ivory and champagne-gold design
+- `app.js`: Arabic/French/English UI, product catalogue, local demo admin, inquiry form
+- `manifest.webmanifest` and `sw.js`: installable PWA shell
+- `logo.svg`: temporary vector emblem
+
+## Important launch notes
+- The current admin uses browser localStorage and is only a local prototype. Products/media/settings are not shared between devices and uploads are not securely stored. Do not use it for production orders until authentication, server-side storage, database, backups and privacy controls are connected.
+- WhatsApp and email contact details are intentionally blank until the owner supplies verified details.
+- Product prices are not invented; enter real prices in the admin panel.
+- Wilaya names follow Algeria's 69-wilaya administrative division; district/municipality data and delivery tariffs must be connected/verified before launch.
+- The approved brand logo image should replace the temporary `logo.svg` once the original file is supplied.
+- Deploy as a static site on Cloudflare Pages using the GitHub repository; build command: none; output directory: / (root).

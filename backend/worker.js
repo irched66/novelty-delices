@@ -62,6 +62,7 @@ async function readJson(request, limit = MAX_JSON_BYTES) {
   return JSON.parse(text || "{}");
 }
 function clean(value, max = 500) { return String(value ?? "").trim().slice(0, max); }
+function safeEqual(a, b) { if (a.length !== b.length) return false; let diff = 0; for (let i=0;i<a.length;i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i); return diff === 0; }
 function id() { return crypto.randomUUID(); }
 function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
 
@@ -115,12 +116,23 @@ async function handle(request, env) {
     if (!env.ADMIN_PASSWORD || !env.ADMIN_JWT_SECRET || env.ADMIN_JWT_SECRET.length < 32) return fail("Admin authentication is not configured",503);
     let body; try { body=await readJson(request,4096); } catch { return fail("Invalid request",400); }
     const password=String(body.password||"");
-    if (password.length>256 || password !== env.ADMIN_PASSWORD) return fail("Invalid credentials",401);
+    if (password.length>256 || !safeEqual(password, env.ADMIN_PASSWORD)) return fail("Invalid credentials",401);
     return json({ token: await issueToken(env), expires_in: 28800 });
   }
 
   if (path.startsWith("/api/admin/")) {
     if (!(await verifyToken(request,env))) return fail("Authentication required",401);
+    if (path === "/api/admin/settings" && method === "GET") {
+      const { results }=await env.DB.prepare("SELECT key,value,updated_at FROM settings ORDER BY key").all();
+      return json({ settings:results });
+    }
+    if (path === "/api/admin/settings" && method === "PUT") {
+      let b; try { b=await readJson(request,8192); } catch { return fail("Invalid request",400); }
+      const allowed = new Set(["whatsapp","business_email","delivery_fee","delivery_note"]);
+      const entries = Object.entries(b.settings || {}).filter(([k,v])=>allowed.has(k) && typeof v === "string").slice(0,10);
+      for (const [key,value] of entries) await env.DB.prepare("INSERT INTO settings (key,value,updated_at) VALUES (?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(key,clean(value,500)).run();
+      return json({ ok:true, saved:entries.length });
+    }
     if (path === "/api/admin/orders" && method === "GET") {
       const { results }=await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200").all();
       return json({ orders:results.map(o=>({...o,cart:JSON.parse(o.cart_json||"[]")})) });

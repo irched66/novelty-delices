@@ -83,7 +83,7 @@ $('#orderForm').onsubmit=e=>{
   return;
  }
  if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Ouverture de WhatsApp…':lang==='en'?'Opening WhatsApp…':'جارٍ فتح واتساب…'}
- const url='https://wa.me/'+String(settings.whatsapp).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(lines.join('\\n'));
+ const url='https://wa.me/'+String(settings.whatsapp).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(lines.join('\n'));
  toast('سيتم إرسال طلب الاستفسار عبر واتساب. لم يُسجّل في قاعدة بيانات حالياً.');
  window.location.href=url;
  if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}

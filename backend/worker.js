@@ -3,6 +3,7 @@ const CATEGORIES = new Set(["traditional", "modern", "pastry", "savory", "dough"
 const ORDER_STATUSES = new Set(["new", "contacted", "confirmed", "completed", "cancelled"]);
 const MAX_JSON_BYTES = 32_000;
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+const ADMIN_EMAIL = "irched2521@gmail.com";
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } });
@@ -19,13 +20,19 @@ function fromB64url(value) {
   const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
+async function sha256(value) { return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))); }
+async function derivePassword(password, salt, iterations) {
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations},key,256);
+  return b64url(new Uint8Array(bits));
+}
 async function hmac(secret, value) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
 }
 async function issueToken(env) {
   const head = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
-  const body = b64url(JSON.stringify({ sub: "admin", iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000) + 8*60*60 }));
+  const body = b64url(JSON.stringify({ sub: ADMIN_EMAIL, iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000) + 8*60*60 }));
   const unsigned = head + "." + body;
   return unsigned + "." + b64url(await hmac(env.ADMIN_JWT_SECRET, unsigned));
 }
@@ -42,7 +49,7 @@ async function verifyToken(request, env) {
   if (diff !== 0) return false;
   try {
     const payload = JSON.parse(new TextDecoder().decode(fromB64url(parts[1])));
-    return payload.sub === "admin" && payload.exp > Math.floor(Date.now()/1000);
+    return payload.sub === ADMIN_EMAIL && payload.exp > Math.floor(Date.now()/1000);
   } catch { return false; }
 }
 function allowedOrigin(request, env) {
@@ -112,12 +119,39 @@ async function handle(request, env) {
     return json({ ok:true, message:"Thank you. Your review will appear after moderation." },201);
   }
 
-  if (path === "/api/admin/login" && method === "POST") {
-    if (!env.ADMIN_PASSWORD || !env.ADMIN_JWT_SECRET || env.ADMIN_JWT_SECRET.length < 32) return fail("Admin authentication is not configured",503);
+  if ((path === "/api/admin/setup" || path === "/api/admin/login") && method === "POST") {
+    if (!env.ADMIN_JWT_SECRET || env.ADMIN_JWT_SECRET.length < 32) return fail("Admin authentication is not configured",503);
     let body; try { body=await readJson(request,4096); } catch { return fail("Invalid request",400); }
+    const email=clean(body.email,254).toLowerCase();
+    if (email !== ADMIN_EMAIL) return fail("This email is not authorized",403);
+    const ip=request.headers.get("CF-Connecting-IP") || "unknown";
+    const ipHash=b64url(await sha256(ip + env.ADMIN_JWT_SECRET));
+    const now=Math.floor(Date.now()/1000), windowStart=now-900;
+    await env.DB.prepare("INSERT INTO auth_attempts (ip_hash,window_started_at,attempts) VALUES (?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET attempts=CASE WHEN auth_attempts.window_started_at < ? THEN 1 ELSE auth_attempts.attempts+1 END,window_started_at=CASE WHEN auth_attempts.window_started_at < ? THEN excluded.window_started_at ELSE auth_attempts.window_started_at END").bind(ipHash,now,windowStart,windowStart).run();
+    const attempts=await env.DB.prepare("SELECT attempts FROM auth_attempts WHERE ip_hash=?").bind(ipHash).first();
+    if ((attempts?.attempts||0)>8) return fail("Too many attempts. Try again in 15 minutes.",429);
+
+    if (path === "/api/admin/setup") {
+      const password=String(body.password||"");
+      if (password.length<12 || password.length>128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) return fail("Use 12–128 characters with uppercase, lowercase, a number and a symbol.");
+      const existing=await env.DB.prepare("SELECT email FROM admins LIMIT 1").first();
+      if (existing) return fail("Admin setup has already been completed",409);
+      const salt=crypto.getRandomValues(new Uint8Array(16));
+      const iterations=600000;
+      const passwordHash=await derivePassword(password,salt,iterations);
+      const result=await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM admins)").bind(id(),ADMIN_EMAIL,passwordHash,b64url(salt),iterations).run();
+      if (!result.meta || result.meta.changes!==1) return fail("Admin setup has already been completed",409);
+      await env.DB.prepare("UPDATE auth_attempts SET attempts=0 WHERE ip_hash=?").bind(ipHash).run();
+      return json({ ok:true, token:await issueToken(env), expires_in:28800 },201);
+    }
+
     const password=String(body.password||"");
-    if (password.length>256 || !safeEqual(password, env.ADMIN_PASSWORD)) return fail("Invalid credentials",401);
-    return json({ token: await issueToken(env), expires_in: 28800 });
+    const admin=await env.DB.prepare("SELECT email,password_hash,salt,iterations FROM admins WHERE email=?").bind(ADMIN_EMAIL).first();
+    if (!admin || password.length>128) return fail("Invalid email or password",401);
+    const candidate=await derivePassword(password,fromB64url(admin.salt),admin.iterations);
+    if (!safeEqual(candidate,admin.password_hash)) return fail("Invalid email or password",401);
+    await env.DB.prepare("UPDATE auth_attempts SET attempts=0 WHERE ip_hash=?").bind(ipHash).run();
+    return json({ token:await issueToken(env), expires_in:28800 });
   }
 
   if (path.startsWith("/api/admin/")) {

@@ -170,6 +170,8 @@ async function handle(request, env) {
       return json({ ok:true });
     }
     if (path === "/api/admin/media" && method === "POST") {
+      const contentLength=Number(request.headers.get("content-length") || 0);
+      if (contentLength > MAX_MEDIA_BYTES + 1024*1024) return fail("Upload exceeds the 8 MB limit",413);
       const file=await request.formData().then(f=>f.get("file")).catch(()=>null);
       if (!(file instanceof File) || !file.size || file.size>MAX_MEDIA_BYTES || !/^(image\/(jpeg|png|webp|gif)|video\/mp4|video\/webm)$/.test(file.type)) return fail("Upload an image or MP4/WebM video up to 8 MB");
       const key=id()+safeExtension(file.type);

@@ -61,6 +61,50 @@ $$('.admin-tabs button').forEach(b=>b.onclick=()=>{$$('.admin-tabs button').forE
 $('#productForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),file=f.get('image'),p={title:f.get('title'),category:f.get('category'),description:f.get('description'),piece:f.get('piece'),kg:f.get('kg'),half:f.get('half'),wholesale:f.get('wholesale'),image:''};if(file&&file.size){let r=new FileReader();r.onload=()=>{p.image=r.result;products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')};r.readAsDataURL(file)}else{products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')}};
 $('#mediaUpload').onchange=e=>{[...e.target.files].forEach(file=>{let r=new FileReader();r.onload=()=>{media.push({name:file.name,type:file.type,url:r.result});persist();renderMedia();renderAdmin()};r.readAsDataURL(file)})};
 $('#saveSettings').onclick=()=>{settings={whatsapp:$('#whatsappSetting').value,email:$('#emailSetting').value,delivery:$('#deliverySetting').value};localStorage.setItem('noveltySettings',JSON.stringify(settings));toast('حُفظت الإعدادات على هذا الجهاز')};
-$('#orderForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),msg='طلب استفسار NOVELTY DÉLICES%0Aالاسم: '+encodeURIComponent(f.get('name'))+'%0Aالهاتف: '+encodeURIComponent(f.get('phone'))+'%0Aالولاية: '+encodeURIComponent($('#wilayaSelect').selectedOptions[0]?.textContent||'')+'%0Aالدائرة: '+encodeURIComponent($('#dairaSelect').selectedOptions[0]?.textContent||'')+'%0Aالبلدية: '+encodeURIComponent($('#communeSelect').selectedOptions[0]?.textContent||'')+'%0Aالرمز البريدي: '+encodeURIComponent(f.get('postalCode')||'غير محدد')+(f.get('geoCoords')?'%0Aإحداثيات GPS: '+encodeURIComponent(f.get('geoCoords')):'')+'%0Aالمنتجات المختارة: '+encodeURIComponent(cart.map(x=>x.title+(Number(x.price)?' ('+x.price+' دج)':'')).join('، ')||'لا يوجد')+'%0Aالتفاصيل: '+encodeURIComponent(f.get('details'));if(settings.whatsapp){window.open('https://wa.me/'+settings.whatsapp+'?text='+msg,'_blank')}else{toast('تم تجهيز الطلب. أضف رقم واتساب من لوحة الإدارة لتفعيل الإرسال المباشر.');let blob=new Blob([decodeURIComponent(msg.replace(/%0A/g,'\n'))],{type:'text/plain;charset=utf-8'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='novelty-inquiry.txt';a.click()}};
+$('#orderForm').onsubmit=async e=>{
+ e.preventDefault();
+ const form=e.target, f=new FormData(form), submit=form.querySelector('[type="submit"]');
+ const wilayaOption=$('#wilayaSelect').selectedOptions[0], dairaOption=$('#dairaSelect').selectedOptions[0], communeOption=$('#communeSelect').selectedOptions[0];
+ const cartText=cart.map(x=>x.title+(Number(x.price)?' ('+x.price+' دج)':'')).join('، ');
+ const payload={
+  customer_name:String(f.get('name')||'').trim(),
+  customer_phone:String(f.get('phone')||'').trim(),
+  wilaya_code:$('#wilayaSelect').value,
+  wilaya_name:wilayaOption?.textContent||'',
+  daira_name:dairaOption?.textContent||'',
+  commune_name:communeOption?.textContent||'',
+  postal_code:String(f.get('postalCode')||''),
+  gps:String(f.get('geoCoords')||''),
+  customer_note:[String(f.get('details')||''),cartText?'المنتجات المختارة: '+cartText:''].filter(Boolean).join(' | ')
+ };
+ const waMessage=()=> 'طلب NOVELTY DÉLICES'+
+  '\\nرقم الطلب: '+(window.noveltyOrderNumber||'قيد التسجيل')+
+  '\\nالاسم: '+payload.customer_name+
+  '\\nالهاتف: '+payload.customer_phone+
+  '\\nالولاية: '+payload.wilaya_name+
+  '\\nالدائرة: '+payload.daira_name+
+  '\\nالبلدية: '+payload.commune_name+
+  '\\nالرمز البريدي: '+payload.postal_code+
+  (payload.gps?'\\nGPS: '+payload.gps:'')+
+  '\\nالتفاصيل: '+payload.customer_note;
+ const waWindow=settings.whatsapp?window.open('about:blank','_blank'):null;
+ if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Envoi…':lang==='en'?'Sending…':'جارٍ إرسال الطلب…'}
+ try{
+  const response=await fetch('https://mfpqkrhcfhwhzvyaegdj.supabase.co/functions/v1/create-order',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok)throw new Error(result.error||'order_save_failed');
+  window.noveltyOrderNumber=result.order_number;
+  toast((lang==='fr'?'Demande enregistrée. N° ':lang==='en'?'Request saved. No. ':'تم تسجيل طلبكم بنجاح. رقم الطلب: ')+result.order_number);
+  if(waWindow&&settings.whatsapp)waWindow.location.href='https://wa.me/'+settings.whatsapp+'?text='+encodeURIComponent(waMessage());
+  else if(waWindow)waWindow.close();
+  form.reset();$('#geoCoords').value='';$('#mapLink').hidden=true;cart=[];persist();renderCart();
+ }catch(error){
+  if(waWindow)waWindow.close();
+  toast(lang==='fr'?'Échec de l’enregistrement. Réessayez ou contactez-nous par WhatsApp.':lang==='en'?'Could not save your request. Please retry or contact us on WhatsApp.':'تعذر تسجيل الطلب في الخادم. أعد المحاولة أو تواصل معنا عبر واتساب.');
+  if(settings.whatsapp)window.open('https://wa.me/'+settings.whatsapp+'?text='+encodeURIComponent(waMessage()),'_blank');
+ }finally{if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}}
+};
 $('#year').textContent=new Date().getFullYear();renderWilayas();renderProducts();renderCart();renderMedia();if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery)$('#deliverySetting').value=settings.delivery;
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

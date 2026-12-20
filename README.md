@@ -16,3 +16,9 @@ Trilingual, mobile-first storefront/PWA starter for NOVELTY DÉLICES, based in C
 - Wilaya names follow Algeria's 69-wilaya administrative division; district/municipality data and delivery tariffs must be connected/verified before launch.
 - The approved brand logo image should replace the temporary `logo.svg` once the original file is supplied.
 - Deploy as a static site on Cloudflare Pages using the GitHub repository; build command: none; output directory: / (root).
+
+
+## Address form data
+- `data/algeria-admin.json` provides the 69-wilaya → daira → commune hierarchy and available commune postal codes.
+- Source dataset: `el-amin-dev/algeria-wilayas-communes` (administrative hierarchy and postal-code fields). Some communes have no postal code in the source; the form leaves the field editable for manual entry instead of inventing a code.
+- The inquiry form now captures wilaya, daira, commune and five-digit postal code separately. The postal code is suggested automatically when present.

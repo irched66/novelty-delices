@@ -3,3 +3,10 @@
 .location-tools{border:1px solid var(--line);background:#fffdf9;padding:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.location-tools .btn{min-height:46px}.location-status{margin:0;color:var(--muted);font-size:12px;line-height:1.7;flex:1 1 220px}.map-link{color:var(--wine);font-size:12px;text-decoration:underline}.location-tools button:disabled{opacity:.55;cursor:wait}@media(max-width:560px){.location-tools{align-items:stretch;flex-direction:column}.location-tools .btn{width:100%}}
 
 .business-location{display:flex;align-items:center;gap:18px;margin:26px 0;padding:20px 22px;background:#fffaf2;border:1px solid #d9c49e;box-shadow:0 10px 28px #3d17200b;max-width:760px}.location-pin{width:54px;height:54px;flex:0 0 54px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center;color:var(--wine);font-size:30px}.business-location-copy{display:grid;gap:8px}.business-location-copy h3{margin:0;color:var(--wine);font:700 23px 'Amiri',serif}.business-location-copy p{margin:0;font-size:13px;line-height:1.9;color:var(--ink)}.business-location-copy .btn{justify-self:start;margin-top:4px}.business-location-copy small{font-size:10px;color:var(--muted)}@media(max-width:560px){.business-location{align-items:flex-start;padding:16px;gap:12px}.location-pin{width:42px;height:42px;flex-basis:42px;font-size:24px}.business-location-copy h3{font-size:20px}.business-location-copy .btn{width:100%;font-size:11px;padding:12px 10px}}
+
+
+/* NOVELTY DÉLICES identity inside the GPS location button */
+.location-tools .gps-brand-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:58px;padding:9px 16px}
+.location-tools .gps-brand-logo{width:42px;height:42px;object-fit:contain;flex:0 0 42px;border-radius:10px;background:#fff;padding:3px}
+.location-tools .gps-brand-button span{font-weight:700}
+@media(max-width:480px){.location-tools .gps-brand-logo{width:38px;height:38px;flex-basis:38px}}

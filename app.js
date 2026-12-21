@@ -350,37 +350,39 @@ function novaAddMessage(html,who='bot'){
  item.innerHTML=html;host.append(item);host.scrollTop=host.scrollHeight;
 }
 function novaReply(question){
- const q=novaNormalise(question), phone=String(settings.whatsapp||'').replace(/[^0-9]/g,'');
+ const q=novaNormalise(question), language=['ar','fr','en'].includes(lang)?lang:'ar';
+ const words={
+  ar:{address:'عنواننا',map:'افتحي Google Maps للوصول إلينا',call:'اتصال',whatsapp:'واتساب',noPhone:'رقم التواصل غير مضبوط حالياً.',delivery:'نستقبل الاستفسارات من جميع ولايات الجزائر. إمكانية التوصيل وتكلفته تؤكّدان حسب منطقتك قبل تثبيت الطلب. 🌸',bulk:'أي تخفيض أو هدية يؤكدهما المتجر بعد مراجعة الكمية.',askBulk:'اكتبي اسم الحلوى والكمية المطلوبة (مثلاً: 2 كيلو مقرود)، وسأعرض الأسعار المسجلة. أي تخفيض أو هدية يؤكدهما المتجر قبل الطلب.',noProducts:'قائمة المنتجات والأسعار غير متاحة حالياً.',prices:'هذه الأسعار المسجلة لدينا حالياً 🌸',priceUnknown:'السعر عند الاستفسار',final:'السعر والتوفر النهائي يؤكدهما المتجر.',hello:'أهلاً بك 🌸 اسأليني عن اسم الحلوى أو السعر أو الكمية أو التوصيل. وإذا لم تكن المعلومة مسجلة، سأوجهك للمتجر حتى لا أعطيك جواباً غير مؤكد.',piece:'بالقطعة',kg:'بالكيلوغرام',half:'نصف الجملة',wholesale:'الجملة',notRegistered:'السعر غير مسجل حالياً.'},
+  fr:{address:'Notre adresse',map:'Ouvrir Google Maps',call:'Appeler',whatsapp:'WhatsApp',noPhone:'Le numéro de contact n’est pas encore configuré.',delivery:'Nous recevons les demandes de toutes les wilayas d’Algérie. La disponibilité et le coût de livraison sont confirmés selon votre région avant validation.',bulk:'Toute remise ou tout cadeau doit être confirmé par la boutique après vérification de la quantité.',askBulk:'Indiquez le produit et la quantité souhaitée (ex. : 2 kg de makroud) pour consulter les tarifs enregistrés. Toute remise ou cadeau doit être confirmé par la boutique.',noProducts:'Le catalogue et les tarifs ne sont pas disponibles pour le moment.',prices:'Voici les tarifs actuellement enregistrés 🌸',priceUnknown:'Prix sur demande',final:'Le prix final et la disponibilité sont confirmés par la boutique.',hello:'Bienvenue 🌸 Demandez-moi un produit, son prix, une quantité ou la livraison. Si une information manque, je vous orienterai vers la boutique.',piece:'À la pièce',kg:'Au kilogramme',half:'Demi-gros',wholesale:'Gros',notRegistered:'Aucun prix enregistré.'},
+  en:{address:'Our address',map:'Open Google Maps',call:'Call',whatsapp:'WhatsApp',noPhone:'The contact number is not configured yet.',delivery:'We accept enquiries from every Algerian wilaya. Delivery availability and cost are confirmed for your area before an order is accepted.',bulk:'Any discount or gift must be confirmed by the shop after checking the requested quantity.',askBulk:'Tell me the product and quantity (for example, 2 kg of makroud) and I’ll show the listed prices. Any discount or gift must be confirmed by the shop.',noProducts:'The product catalogue and prices are not available right now.',prices:'These are the prices currently listed 🌸',priceUnknown:'Price on request',final:'The shop confirms final price and availability.',hello:'Welcome 🌸 Ask me about a product, its price, quantity or delivery. If information is missing, I’ll direct you to the shop.',piece:'Per piece',kg:'Per kilogram',half:'Semi-wholesale',wholesale:'Wholesale',notRegistered:'No price is listed.'}
+ };
+ const t=words[language], phone=String(settings.whatsapp||'').replace(/[^0-9]/g,'');
  const display=phone.startsWith('213')?'0'+phone.slice(3):phone;
  const wa=phone?'https://wa.me/'+phone:'';
- const contact=phone?'<a href="tel:+'+phone+'">اتصال: '+escapeHtml(display)+'</a> · <a target="_blank" rel="noopener" href="'+wa+'">واتساب</a>':'رقم التواصل غير مضبوط حالياً.';
+ const contact=phone?'<a href="tel:+'+phone+'">'+t.call+': '+escapeHtml(display)+'</a> · <a target="_blank" rel="noopener" href="'+wa+'">'+t.whatsapp+'</a>':t.noPhone;
  const address='حي عدل CSCEC، مسكن 1288، العمارة A3، رقم 31، علي منجلي، الخروب، ولاية قسنطينة، الجزائر';
  const map='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(address);
  const addressIntent=/(عنوان|العنوان|وين|موقع|مكان|adresse|address|location|where)/.test(q);
- const contactIntent=/(هاتف|رقم|اتصال|اتصل|واتساب|whatsapp|telephone|phone|contact)/.test(q);
- const deliveryIntent=/(توصيل|livraison|delivery|ولايه)/.test(q);
- const bulkIntent=/(كيلو|كغ|kg|كميه|كبير|جمله|نصف الجمله|تخفيض|خصم|remise|gros|bulk|discount|بالجمله)/.test(q);
- const words=q.split(' ').filter(w=>w.length>2);
+ const contactIntent=/(هاتف|رقم|اتصال|اتصل|واتساب|whatsapp|telephone|phone|contact|appeler|numero)/.test(q);
+ const deliveryIntent=/(توصيل|livraison|delivery|ولايه|wilaya|ship)/.test(q);
+ const bulkIntent=/(كيلو|كغ|kg|كميه|كبير|جمله|نصف الجمله|تخفيض|خصم|remise|gros|bulk|discount|بالجمله|quantite|quantity|wholesale|prix de gros)/.test(q);
  const matches=products.filter(p=>{
-  const title=novaNormalise(p.name_ar||p.title);
-  return title&&(q.includes(title)||title.split(' ').some(w=>w.length>2&&words.includes(w)));
+  const names=[p.name_ar,p.name_fr,p.name_en,p.title].map(n=>novaNormalise(n)).filter(Boolean);
+  return names.some(name=>q.includes(name)||name.split(' ').some(w=>w.length>2&&q.split(' ').includes(w)));
  });
- const priceLines=p=>[['piece','بالقطعة'],['kg','بالكيلوغرام'],['half','نصف الجملة'],['wholesale','الجملة']]
+ const priceLines=p=>[['piece',t.piece],['kg',t.kg],['half',t.half],['wholesale',t.wholesale]]
   .filter(([key])=>p[key]!==''&&p[key]!=null&&Number.isFinite(Number(p[key]))&&Number(p[key])>=0)
-  .map(([key,label])=>label+': '+Number(p[key]).toLocaleString('fr-DZ')+' دج');
- if(addressIntent)return 'عنواننا: '+escapeHtml(address)+'<br><a target="_blank" rel="noopener" href="'+map+'">افتحي Google Maps للوصول إلينا</a><br>'+contact;
- if(contactIntent)return 'يسعدنا تواصلك! 🌷<br>'+contact;
- if(deliveryIntent)return 'نستقبل الاستفسارات من جميع ولايات الجزائر. إمكانية التوصيل وتكلفته تؤكّدان حسب منطقتك قبل تثبيت الطلب. 🌸';
- if(bulkIntent){
-  if(matches.length){const p=matches[0],prices=priceLines(p);return 'بالنسبة إلى '+escapeHtml(p.name_ar||p.title)+' 🌸<br>'+(prices.join('<br>')||'السعر غير مسجل حالياً.')+'<br>أي تخفيض أو هدية يؤكدهما المتجر بعد مراجعة الكمية.';}
-  return 'اكتبي اسم الحلوى والكمية المطلوبة (مثلاً: 2 كيلو مقرود)، وسأعرض الأسعار المسجلة. أي تخفيض أو هدية يؤكدهما المتجر قبل الطلب.';
- }
- if(/منتج|منتجات|اسعار|السعر|ثمن|كم|price|product|catalogue|prix/.test(q)||matches.length){
-  if(!products.length)return 'قائمة المنتجات والأسعار غير متاحة حالياً. '+(wa?'<a target="_blank" rel="noopener" href="'+wa+'">تواصلي مع المتجر عبر واتساب</a>':'');
+  .map(([key,label])=>label+': '+Number(p[key]).toLocaleString('fr-DZ')+(language==='en'?' DZD':language==='fr'?' DZD':' دج'));
+ if(addressIntent)return t.address+': '+escapeHtml(address)+'<br><a target="_blank" rel="noopener" href="'+map+'">'+t.map+'</a><br>'+contact;
+ if(contactIntent)return contact;
+ if(deliveryIntent)return t.delivery;
+ if(bulkIntent){if(matches.length){const p=matches[0],prices=priceLines(p);return escapeHtml(p.name_ar||p.name_fr||p.name_en||p.title)+' 🌸<br>'+(prices.join('<br>')||t.notRegistered)+'<br>'+t.bulk;}return t.askBulk;}
+ if(/منتج|منتجات|اسعار|السعر|ثمن|كم|price|product|catalogue|prix|products|cost/.test(q)||matches.length){
+  if(!products.length)return t.noProducts+(wa?' <a target="_blank" rel="noopener" href="'+wa+'">'+t.whatsapp+'</a>':'');
   const list=matches.length?matches:products;
-  return 'هذه الأسعار المسجلة لدينا حالياً 🌸<br>'+list.slice(0,8).map(p=>'<b>'+escapeHtml(p.name_ar||p.title)+'</b> — '+(priceLines(p).join(' · ')||'السعر عند الاستفسار')).join('<br>')+'<br>السعر والتوفر النهائي يؤكدهما المتجر.';
+  return t.prices+'<br>'+list.slice(0,8).map(p=>'<b>'+escapeHtml((language==='fr'?p.name_fr:language==='en'?p.name_en:p.name_ar)||p.name_ar||p.title)+'</b> — '+(priceLines(p).join(' · ')||t.priceUnknown)).join('<br>')+'<br>'+t.final;
  }
- return 'أهلاً بك 🌸 اسأليني عن اسم الحلوى أو السعر أو الكمية أو التوصيل. وإذا لم تكن المعلومة مسجلة، سأوجهك للمتجر حتى لا أعطيك جواباً غير مؤكد.';
+ return t.hello;
 }
 function novaSend(question){
  const value=String(question||'').trim();if(!value)return;

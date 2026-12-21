@@ -38,3 +38,7 @@ Media endpoints store metadata only. A real file-storage binding (for example R2
 - Do not change or delete any existing D1 tables.
 - Do not put either secret in GitHub, frontend JavaScript, or chat.
 - Restrict the Worker CORS origin to the exact production site before launch.
+
+
+## Analytics counters
+Before deploying the updated Worker, apply `migrations/0002_analytics.sql` to the existing `novelty-delices` D1 database only. It creates daily visitor and app-install/download event tables; it does not modify existing orders, products, reviews, admins, or media. The public site reads aggregate counts from `GET /api/analytics`. Daily visitor IDs are random browser-generated UUIDs; no name, email, phone, or IP address is stored for analytics. The PWA installation counter increments only when the browser confirms installation via `appinstalled`.

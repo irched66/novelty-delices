@@ -41,6 +41,15 @@ Branch: `fix/backend-integration-2026-12-21`
 - GitHub Actions run status has not yet been confirmed for the latest branch commit.
 - Production Render and Cloudflare Worker deployments have not been changed.
 
+## One-click Cloudflare deployment workflow
+
+The repository now includes `.github/workflows/deploy-cloudflare-worker.yml`. It is manual-only and requires the operator to select `yes` before it applies production D1 migrations and deploys the Worker. Configure these GitHub Actions repository secrets first:
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to deploy Workers and manage the named D1 database.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID containing the Worker and D1 database.
+
+The workflow then applies the migrations in order, deploys the Worker, checks health/public API endpoints, and verifies that unauthenticated admin access is rejected. Existing Worker secrets `BOOTSTRAP_SECRET` and `SESSION_SECRET` must remain configured in Cloudflare; their values are never stored in GitHub or this repository.
+
 ## Safe rollout sequence
 
 1. Confirm the Cloudflare Worker still uses D1 `novelty-delices` (ID above) with binding `DB`.

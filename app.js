@@ -164,6 +164,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   try{
    const [p,o,r,m]=await Promise.all([api.request('/api/admin/products'),api.request('/api/admin/orders'),api.request('/api/admin/reviews'),api.request('/api/admin/media')]);
    products=p.items.map(fromRow);renderProducts();renderAdmin();
+   const productHost=$('#adminProductList');productHost.innerHTML='';
+   p.items.forEach(item=>{const row=document.createElement('div');row.className='admin-product-row';const label=document.createElement('span');label.textContent=item.name_ar||item.name_fr||item.name_en||'Produit';const del=document.createElement('button');del.type='button';del.textContent='أرشفة';del.onclick=async()=>{if(!confirm('أرشفة هذا المنتج؟ سيختفي من المتجر ولن تُحذف بياناته.'))return;try{await api.request('/api/admin/products/'+encodeURIComponent(item.id),{method:'DELETE'});await loadAdmin();toast('تمت أرشفة المنتج.');}catch(err){toast('تعذر الأرشفة: '+err.message);}};row.append(label,del);productHost.append(row);});
    const status=$('#noveltyAdminStatus');if(status)status.textContent='متصل بالخادم · المنتجات: '+p.items.length+' · الطلبات: '+o.items.length+' · التقييمات: '+r.items.length+' · ملفات الوسائط: '+m.items.length;
    const orderPanel=document.createElement('section');orderPanel.id='noveltyOrdersPanel';orderPanel.innerHTML='<h3>الطلبات المسجلة</h3>';
    o.items.forEach(order=>{const row=document.createElement('article');row.className='admin-product-row';const info=document.createElement('span');info.textContent=order.customer_name+' · '+order.phone+' · '+order.status+' · '+Number(order.total||0).toLocaleString('fr-DZ')+' دج';row.append(info);orderPanel.append(row);});
@@ -189,5 +191,6 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const mediaInput=$('#mediaUpload');
  if(mediaInput){mediaInput.disabled=true;const note=document.createElement('p');note.className='form-note';note.textContent='رفع الصور والفيديوهات المشتركة متوقف مؤقتاً حتى اعتماد مساحة تخزين مجانية موثوقة. لن نعرض نجاحاً وهمياً ولن نخزن ملفات كبيرة داخل المتصفح.';mediaInput.parentElement.append(note);}
  loadPublicProducts();
+ api.request('/api/settings').then(data=>{settings={...settings,...data.settings};if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery_fee!==undefined)$('#deliverySetting').value=settings.delivery_fee;}).catch(err=>console.warn('NOVELTY settings:',err.message));
  if(sessionStorage.getItem(tokenKey))loadAdmin();
 })();

@@ -13,6 +13,7 @@ window.addEventListener('beforeinstallprompt',event=>{
 });
 window.addEventListener('appinstalled',()=>{
  installPrompt=null;
+ fetch('https://novelty-delices-api.irched2521.workers.dev/api/analytics/download',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({resource:'pwa-install'})}).catch(()=>{});
  if(installButton){
   const lang=installLanguage();
   installButton.textContent=lang==='fr'?'Application installée':lang==='en'?'App installed':'تم تثبيت التطبيق';

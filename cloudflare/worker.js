@@ -142,7 +142,7 @@ async function route(request, env, origin) {
     ]);
     return response({ok:true,id:productId},201,origin);
   }
-  const productMatch=path.match(/^\/api\/admin\/products\/([\\w-]+)$/);
+  const productMatch=path.match(/^\/api\/admin\/products\/([A-Za-z0-9_-]+)$/);
   if (productMatch && request.method === "PUT") {
     const x=await body(request); if (!x) return fail("Invalid product",400,origin);
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));

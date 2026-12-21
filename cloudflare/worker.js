@@ -102,44 +102,78 @@ async function route(request, env, origin) {
   const isAdmin = !!admin;
   if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
 
+  const priceTypes = ["piece","kg","half_wholesale","wholesale"];
+  const attachPrices = async rows => {
+    if (!rows.length) return rows;
+    const ids = rows.map(p=>p.id), marks=ids.map(()=>"?").join(",");
+    const prices = await env.DB.prepare(`SELECT product_id,price_type,price FROM product_prices WHERE is_active=1 AND product_id IN (${marks})`).bind(...ids).all();
+    const byId = new Map();
+    for (const row of prices.results) {
+      if (!byId.has(row.product_id)) byId.set(row.product_id,{});
+      byId.get(row.product_id)[row.price_type] = row.price;
+    }
+    return rows.map(p=>({...p,...(byId.get(p.id)||{})}));
+  };
+  const priceStatements = (productId,x) => {
+    const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>[k,Number(x[k])]);
+    if (values.some(([,v])=>!Number.isFinite(v)||v<0)) throw new Error("Invalid price tier");
+    return values.map(([type,value])=>env.DB.prepare("INSERT INTO product_prices(id,product_id,variant_id,price_type,price,currency,is_active) VALUES(?,?,NULL,?,?,'DZD',1) ON CONFLICT(product_id,variant_id,price_type) DO UPDATE SET price=excluded.price,is_active=1,updated_at=CURRENT_TIMESTAMP").bind(id(),productId,type,value));
+  };
+
   if (path === "/api/products" && request.method === "GET") {
-    const rows = await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
-    return response({items:rows.results},200,origin);
+    const rows=await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
+    return response({items:await attachPrices(rows.results)},200,origin);
   }
   if (path === "/api/admin/products" && request.method === "GET") {
-    const rows = await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC").all();
-    return response({items:rows.results},200,origin);
+    const rows=await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC").all();
+    return response({items:await attachPrices(rows.results)},200,origin);
   }
   if (path === "/api/admin/products" && request.method === "POST") {
-    const x = await body(request); if (!x) return fail("Invalid product",400,origin);
-    const name = clean(x.name_ar,180); const price = Number(x.price);
-    if (!name || !Number.isFinite(price) || price < 0) return fail("Arabic name and valid price are required",400,origin);
-    const productId=id();
-    await env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1).run();
+    const x=await body(request); if (!x) return fail("Invalid product",400,origin);
+    const name=clean(x.name_ar,180), values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
+    if (!name||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Arabic name and at least one valid price are required",400,origin);
+    const productId=id(), basePrice=Number(x.piece??x.price??values[0]);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),basePrice,clean(x.image_url,2000)||null,x.active===false?0:1),
+      ...priceStatements(productId,x)
+    ]);
     return response({ok:true,id:productId},201,origin);
   }
-  const productMatch = path.match(/^\/api\/admin\/products\/([\w-]+)$/);
+  const productMatch=path.match(/^\/api\/admin\/products\/([\\w-]+)$/);
   if (productMatch && request.method === "PUT") {
     const x=await body(request); if (!x) return fail("Invalid product",400,origin);
-    const price=Number(x.price); if (!clean(x.name_ar,180)||!Number.isFinite(price)||price<0) return fail("Invalid product fields",400,origin);
-    const r=await env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?")
-      .bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]).run();
-    return response({ok:true,changes:r.meta.changes},200,origin);
+    const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
+    if (!clean(x.name_ar,180)||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Invalid product fields",400,origin);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),Number(x.piece??x.price??values[0]),clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]),
+      env.DB.prepare("DELETE FROM product_prices WHERE product_id=?").bind(productMatch[1]),
+      ...priceStatements(productMatch[1],x)
+    ]);
+    return response({ok:true},200,origin);
   }
   if (productMatch && request.method === "DELETE") {
-    const r=await env.DB.prepare("DELETE FROM products WHERE id=?").bind(productMatch[1]).run();
-    return response({ok:true,changes:r.meta.changes},200,origin);
+    const r=await env.DB.prepare("UPDATE products SET active=0 WHERE id=?").bind(productMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes,archived:true},200,origin);
   }
 
   if (path === "/api/orders" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
     const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
     if (!name || !phone || !JSON.parse(items).length) return fail("Name, phone and order items are required",400,origin);
-    const orderId=id();
-    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
-      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,Math.max(0,Number(x.total)||0)).run();
-    return response({ok:true,id:orderId,status:"pending"},201,origin);
+    const orderId=id(), parsedItems=JSON.parse(items);
+    const itemStatements=parsedItems.map(item=>{
+      const qty=Number(item.quantity??1), unitPrice=Number(item.price??0);
+      if (!Number.isFinite(qty)||qty<=0||!Number.isFinite(unitPrice)||unitPrice<0) throw new Error("Invalid order item");
+      const type=clean(item.unit_type||item.price_key||"piece",30), allowed=["piece","kg","half_wholesale","wholesale","box","dozen","custom"];
+      return env.DB.prepare("INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit_type,quantity,unit_price,line_total,notes) VALUES(?,?,?,NULL,?,?,?,?,?,?)")
+        .bind(id(),orderId,clean(item.product_id,80)||null,clean(item.title||item.product_name,180),allowed.includes(type)?type:"custom",qty,unitPrice,qty*unitPrice,clean(item.notes,500));
+    });
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
+        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,Math.max(0,Number(x.total)||0)),
+      ...itemStatements
+    ]);
+    return response({ok:true,id:orderId,status:"pending",itemCount:itemStatements.length},201,origin);
   }
   if (path === "/api/admin/orders" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 300").all();

@@ -161,16 +161,34 @@ async function route(request, env, origin) {
     const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
     if (!name || !phone || !JSON.parse(items).length) return fail("Name, phone and order items are required",400,origin);
     const orderId=id(), parsedItems=JSON.parse(items);
-    const itemStatements=parsedItems.map(item=>{
-      const qty=Number(item.quantity??1), unitPrice=Number(item.price??0);
-      if (!Number.isFinite(qty)||qty<=0||!Number.isFinite(unitPrice)||unitPrice<0) throw new Error("Invalid order item");
-      const type=clean(item.unit_type||item.price_key||"piece",30), allowed=["piece","kg","half_wholesale","wholesale","box","dozen","custom"];
-      return env.DB.prepare("INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit_type,quantity,unit_price,line_total,notes) VALUES(?,?,?,NULL,?,?,?,?,?,?)")
-        .bind(id(),orderId,clean(item.product_id,80)||null,clean(item.title||item.product_name,180),allowed.includes(type)?type:"custom",qty,unitPrice,qty*unitPrice,clean(item.notes,500));
-    });
+    const itemStatements=[];
+    let calculatedTotal=0;
+    for (const item of parsedItems) {
+      const qty=Number(item.quantity??1);
+      if (!Number.isFinite(qty)||qty<=0||qty>10000) return fail("Invalid item quantity",400,origin);
+      const productId=clean(item.product_id,80)||null;
+      const type=clean(item.price_key||item.unit_type||"custom",30);
+      const allowed=["piece","kg","half_wholesale","wholesale","box","dozen","custom"];
+      if (!allowed.includes(type)) return fail("Invalid item price type",400,origin);
+      let unitPrice=0;
+      if (productId) {
+        const product=await env.DB.prepare("SELECT id FROM products WHERE id=? AND active=1").bind(productId).first();
+        if (!product) return fail("A selected product is no longer available",409,origin);
+        const priceRow=await env.DB.prepare("SELECT price FROM product_prices WHERE product_id=? AND variant_id IS NULL AND price_type=? AND is_active=1").bind(productId,type).first();
+        if (!priceRow) return fail("The selected price is no longer available",409,origin);
+        unitPrice=Number(priceRow.price);
+      } else {
+        if (Number(item.price||0)!==0) return fail("Custom request lines cannot set their own price",400,origin);
+        unitPrice=0;
+      }
+      const lineTotal=qty*unitPrice;
+      calculatedTotal+=lineTotal;
+      itemStatements.push(env.DB.prepare("INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit_type,quantity,unit_price,line_total,notes) VALUES(?,?,?,NULL,?,?,?,?,?,?)")
+        .bind(id(),orderId,productId,clean(item.title||item.product_name,180)||"Custom request",type,qty,unitPrice,lineTotal,clean(item.notes,500)));
+    }
     await env.DB.batch([
       env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
-        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,Math.max(0,Number(x.total)||0)),
+        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,calculatedTotal),
       ...itemStatements
     ]);
     return response({ok:true,id:orderId,status:"pending",itemCount:itemStatements.length},201,origin);

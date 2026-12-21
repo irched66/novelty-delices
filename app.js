@@ -89,4 +89,41 @@ $('#orderForm').onsubmit=e=>{
  if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}
 };
 $('#year').textContent=new Date().getFullYear();renderWilayas();renderProducts();renderCart();renderMedia();if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery)$('#deliverySetting').value=settings.delivery;
+
+// Algeria local clock, visitor analytics and genuine PWA installation count.
+const API_BASE='https://novelty-delices-api.irched2521.workers.dev';
+function updateAlgeriaClock(){
+ const now=new Date(),locale=lang==='fr'?'fr-DZ':lang==='en'?'en-DZ':'ar-DZ';
+ const time=new Intl.DateTimeFormat(locale,{timeZone:'Africa/Algiers',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);
+ const date=new Intl.DateTimeFormat(locale,{timeZone:'Africa/Algiers',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now);
+ const t=$('#siteClockTime'),d=$('#siteClockDate');if(t)t.textContent=time;if(d)d.textContent=date;
+}
+updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);
+const statText={
+ ar:{visitors:'عدد الزوار',downloads:'عدد التنزيلات والتثبيتات',install:'تنزيل التطبيق'},
+ fr:{visitors:'Visiteurs',downloads:'Téléchargements et installations',install:'Installer l’application'},
+ en:{visitors:'Visitors',downloads:'Downloads and installs',install:'Install app'}
+};
+function updateStatLabels(){const x=statText[lang]||statText.ar;$('[data-stat="visitors"]').forEach(e=>e.textContent=x.visitors);$('[data-stat="downloads"]').forEach(e=>e.textContent=x.downloads);const b=$('#installAppBtn');if(b)b.textContent=x.install;}
+async function refreshAnalytics(){
+ try{const r=await fetch(API_BASE+'/api/analytics',{cache:'no-store'});if(!r.ok)return;const data=await r.json();$('#visitorCount').textContent=Number(data.total_visitors||0).toLocaleString(lang==='ar'?'ar-DZ':'en-US');$('#downloadCount').textContent=Number(data.total_downloads||0).toLocaleString(lang==='ar'?'ar-DZ':'en-US');}catch(_){}
+}
+async function recordVisit(){
+ try{
+  let visitorId=localStorage.getItem('noveltyVisitorId');
+  if(!visitorId){visitorId=crypto.randomUUID();localStorage.setItem('noveltyVisitorId',visitorId);}
+  if(sessionStorage.getItem('noveltyVisitRecorded'))return;
+  const r=await fetch(API_BASE+'/api/analytics/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({visitor_id:visitorId})});
+  if(r.ok)sessionStorage.setItem('noveltyVisitRecorded','1');
+ }catch(_){}
+}
+async function recordDownload(resource){
+ try{await fetch(API_BASE+'/api/analytics/download',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({resource})});await refreshAnalytics();}catch(_){}
+}
+let deferredInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const b=$('#installAppBtn');if(b)b.hidden=false;});
+$('#installAppBtn')?.addEventListener('click',async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;if(choice?.outcome==='accepted')toast(lang==='fr'?'Installation lancée':lang==='en'?'Installation started':'بدأ تثبيت التطبيق');deferredInstallPrompt=null;});
+window.addEventListener('appinstalled',()=>{recordDownload('pwa-install');const b=$('#installAppBtn');if(b)b.hidden=true;});
+updateStatLabels();recordVisit().finally(refreshAnalytics);
+
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

@@ -74,4 +74,13 @@ assert DB.execute("SELECT category FROM products WHERE id='p1'").fetchone()[0] =
 assert DB.execute("SELECT total FROM orders WHERE id='o1'").fetchone()[0] == 240
 assert DB.execute("SELECT COUNT(*) FROM order_items WHERE order_id='o1'").fetchone()[0] == 1
 assert DB.execute("SELECT district,postal_code FROM orders WHERE id='o1'").fetchone() == ("El Khroub", "25000")
+
+# Analytics uses new tables; legacy site_visits_daily/site_downloads stay untouched.
+DB.execute("INSERT OR IGNORE INTO novelty_analytics_visits(visitor_id,visit_date) VALUES(?,?)", ("00000000-0000-4000-8000-000000000001", "2026-12-21"))
+DB.execute("INSERT INTO novelty_analytics_downloads(id,resource) VALUES(?,?)", ("d1", "pwa-install"))
+assert DB.execute("SELECT COUNT(DISTINCT visitor_id) FROM novelty_analytics_visits").fetchone()[0] == 1
+assert DB.execute("SELECT COUNT(*) FROM novelty_analytics_downloads").fetchone()[0] == 1
+assert DB.execute("PRAGMA table_info(site_visits_daily)").fetchall()[1][1] == "total"
+assert DB.execute("PRAGMA table_info(site_downloads)").fetchall() == [(0, "id", "TEXT", 0, None, 1)]
+
 print("D1 migration smoke test passed.")

@@ -266,7 +266,7 @@ async function route(request, env, origin) {
   }
 
   if (path === "/api/settings" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT key,value FROM settings").all();
+    const rows=await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('whatsapp','email','delivery_fee','business_address')").all();
     return response({settings:Object.fromEntries(rows.results.map(x=>[x.key,x.value]))},200,origin);
   }
   if (path === "/api/admin/settings" && request.method === "PUT") {

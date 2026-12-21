@@ -156,8 +156,8 @@ async function route(request, env, origin) {
     const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
     if (!name || !phone || !JSON.parse(items).length) return fail("Name, phone and order items are required",400,origin);
     const orderId=id();
-    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
-      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,Math.max(0,Number(x.total)||0)).run();
+    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,district,commune,postal_code,items_json,total,status) VALUES(?,?,?,?,?,?,?,?,?,?, 'pending')")
+      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.district,120),clean(x.commune,120),clean(x.postal_code,5),items,Math.max(0,Number(x.total)||0)).run();
     return response({ok:true,id:orderId,status:"pending"},201,origin);
   }
   if (path === "/api/admin/orders" && request.method === "GET") {

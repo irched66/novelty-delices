@@ -47,8 +47,34 @@ function fillPostalCode(){
  const c=d?.communes?.[Number($('#communeSelect').value)];
  $('#postalCode').value=c?.code_postal||'';
 }
-function renderProducts(cat='all'){let grid=$('#productGrid');let list=cat==='all'?products:products.filter(p=>p.category===cat);grid.innerHTML='';if(!list.length){grid.innerHTML='<div class="empty-state">لا توجد منتجات منشورة حالياً. ستظهر التشكيلة هنا بعد إضافتها من لوحة الإدارة.</div>';return}list.forEach(p=>{let card=document.createElement('article');card.className='product-card';let prices=[['قطعة',p.piece],['كغ',p.kg],['نصف جملة',p.half],['جملة',p.wholesale]].filter(x=>x[1]!==''&&x[1]!=null);card.innerHTML='<div class="product-photo">'+(p.image?'<img src="'+p.image+'" alt="">':'NOVELTY ✧ DÉLICES')+'</div><div class="product-info"><h3></h3><p></p><div class="price-lines"></div><button type="button">أضف إلى الطلب</button></div>';card.querySelector('h3').textContent=p.title;card.querySelector('p').textContent=p.description||'';card.querySelector('.price-lines').innerHTML=prices.map(x=>'<span>'+x[0]+': '+Number(x[1]).toLocaleString('fr-DZ')+' دج</span>').join('');card.querySelector('button').onclick=()=>{cart.push({title:p.title,price:prices[0]?.[1]||0});persist();renderCart();toast('أُضيف المنتج إلى قائمة الطلب')};grid.append(card)})}
-function renderCart(){$('#cartCount').textContent=cart.length;$('#cartItems').innerHTML=cart.length?cart.map((x,i)=>'<div class="cart-row"><span>'+x.title+'</span><b>'+(Number(x.price)?Number(x.price).toLocaleString('fr-DZ')+' دج':'السعر عند الاستفسار')+'</b><button data-remove="'+i+'">حذف</button></div>').join(''):'<p>لم تضف أي منتج بعد.</p>';$('#cartItems').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.remove,1);persist();renderCart()})}
+function renderProducts(cat='all'){
+ const grid=$('#productGrid'),list=cat==='all'?products:products.filter(p=>p.category===cat);
+ grid.innerHTML='';
+ if(!list.length){grid.innerHTML='<div class="empty-state">لا توجد منتجات منشورة حالياً. ستظهر التشكيلة هنا بعد إضافتها من لوحة الإدارة.</div>';return}
+ const labels=lang==='fr'?['À la pièce','Au kilo','Demi-gros','Gros']:lang==='en'?['Per piece','Per kilogram','Semi-wholesale','Wholesale']:['بالقطعة','بالكيلوغرام','نصف الجملة','الجملة'];
+ list.forEach(p=>{
+  const card=document.createElement('article');card.className='product-card';
+  const prices=[['piece',p.piece],['kg',p.kg],['half',p.half],['wholesale',p.wholesale]].filter(x=>x[1]!==''&&x[1]!=null&&Number.isFinite(Number(x[1]))&&Number(x[1])>=0);
+  card.innerHTML='<div class="product-photo">'+(p.image?'<img alt="">':'NOVELTY ✧ DÉLICES')+'</div><div class="product-info"><h3></h3><p></p><div class="price-lines"></div><label class="price-choice-label"></label><select class="price-choice"></select><button type="button"></button></div>';
+  if(p.image)card.querySelector('.product-photo img').src=p.image;
+  card.querySelector('h3').textContent=p.title;card.querySelector('p').textContent=p.description||'';
+  const priceLines=card.querySelector('.price-lines');
+  prices.forEach(([key,value])=>{const idx=['piece','kg','half','wholesale'].indexOf(key),line=document.createElement('span');line.textContent=labels[idx]+': '+Number(value).toLocaleString('fr-DZ')+' دج';priceLines.append(line)});
+  const select=card.querySelector('.price-choice'),label=card.querySelector('.price-choice-label'),add=card.querySelector('button');
+  label.textContent=lang==='fr'?'Tarif souhaité':lang==='en'?'Choose a price type':'اختر طريقة التسعير';
+  prices.forEach(([key,value])=>{const o=document.createElement('option');o.value=key;o.textContent=labels[['piece','kg','half','wholesale'].indexOf(key)]+' — '+Number(value).toLocaleString('fr-DZ')+' دج';select.append(o)});
+  if(!prices.length){select.disabled=true;const o=document.createElement('option');o.textContent=lang==='fr'?'Prix sur demande':lang==='en'?'Price on request':'السعر عند الاستفسار';select.append(o)}
+  add.textContent=lang==='fr'?'Ajouter à la demande':lang==='en'?'Add to request':'أضف إلى الطلب';
+  add.onclick=()=>{const chosen=prices.find(x=>x[0]===select.value);cart.push({title:p.title,price:chosen?Number(chosen[1]):0,priceType:chosen?labels[['piece','kg','half','wholesale'].indexOf(chosen[0])]:'السعر عند الاستفسار'});persist();renderCart();toast(lang==='fr'?'Ajouté à votre demande':lang==='en'?'Added to your request':'أُضيف المنتج إلى قائمة الطلب')};
+  grid.append(card);
+ });
+}
+function renderCart(){
+ $('#cartCount').textContent=cart.length;const host=$('#cartItems');host.innerHTML='';
+ if(!cart.length){host.textContent=lang==='fr'?'Votre demande est vide.':lang==='en'?'Your request is empty.':'لم تضف أي منتج بعد.';return}
+ cart.forEach((x,i)=>{const row=document.createElement('div');row.className='cart-row';const name=document.createElement('span');name.textContent=x.title+' · '+(x.priceType||'السعر عند الاستفسار');const price=document.createElement('b');price.textContent=Number(x.price)>0?Number(x.price).toLocaleString('fr-DZ')+' دج':(lang==='fr'?'Sur demande':lang==='en'?'On request':'السعر عند الاستفسار');const remove=document.createElement('button');remove.textContent=lang==='fr'?'Supprimer':lang==='en'?'Remove':'حذف';remove.dataset.remove=String(i);row.append(name,price,remove);host.append(row)});
+ host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);persist();renderCart()});
+}
 function renderMedia(){let g=$('#mediaGrid');if(!media.length)return;g.innerHTML='';media.forEach(m=>{let d=document.createElement('div');d.className='media-tile';d.innerHTML=m.type.startsWith('video')?'<video controls playsinline src="'+m.url+'"></video>':'<img src="'+m.url+'" alt="NOVELTY DÉLICES">';g.append(d)})}
 function renderAdmin(){let el=$('#adminProductList');el.innerHTML=products.map((p,i)=>'<div class="admin-product-row"><span>'+escapeHtml(p.title)+'</span><button data-del="'+i+'">حذف</button></div>').join('');el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{products.splice(+b.dataset.del,1);persist();renderAdmin();renderProducts();toast('تم حذف المنتج من هذا الجهاز')});$('#adminMediaList').innerHTML=media.map((m,i)=>'<div class="admin-product-row"><span>'+escapeHtml(m.name)+'</span><button data-med="'+i+'">حذف</button></div>').join('');$('#adminMediaList').querySelectorAll('[data-med]').forEach(b=>b.onclick=()=>{media.splice(+b.dataset.med,1);persist();renderMedia();renderAdmin()})}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}

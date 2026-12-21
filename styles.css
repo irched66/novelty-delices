@@ -81,3 +81,9 @@
  100%{transform:translateX(0) rotate(0) translateY(0)}
 }
 @media(prefers-reduced-motion:reduce){.nova-launcher.nova-tapped img{animation:none}}
+
+
+/* Visible PWA installation control in the mobile header. */
+.install-app-btn{border:1px solid var(--gold);background:#fffaf2;color:var(--wine);border-radius:20px;padding:8px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.install-app-btn.install-ready{background:var(--wine);color:#fff;border-color:var(--wine)}
+@media(max-width:560px){.install-app-btn{padding:7px 9px;font-size:10px}.head-actions{gap:5px}}

@@ -200,3 +200,35 @@ if(novaLauncherButton){
   if(open)$('#novaInput').focus();
  };
 }
+
+
+// Progressive Web App installation button (Chrome/Android and supported browsers).
+let noveltyInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{
+ event.preventDefault();
+ noveltyInstallPrompt=event;
+ const button=document.querySelector('#installApp');
+ if(button){button.hidden=false;button.classList.add('install-ready');button.textContent='⬇ تثبيت التطبيق';}
+});
+window.addEventListener('appinstalled',()=>{
+ noveltyInstallPrompt=null;
+ const button=document.querySelector('#installApp');
+ if(button){button.textContent='✓ تم التثبيت';button.classList.remove('install-ready');}
+ if(typeof toast==='function')toast('تم تثبيت NOVELTY DÉLICES بنجاح 🌸');
+});
+const noveltyInstallButton=document.querySelector('#installApp');
+if(noveltyInstallButton){
+ noveltyInstallButton.addEventListener('click',async()=>{
+  if(noveltyInstallPrompt){
+   noveltyInstallPrompt.prompt();
+   const choice=await noveltyInstallPrompt.userChoice;
+   noveltyInstallPrompt=null;
+   if(choice&&choice.outcome==='accepted'){noveltyInstallButton.textContent='✓ جارٍ التثبيت';}
+   else if(typeof toast==='function')toast('يمكنك تثبيت الموقع لاحقاً من قائمة Chrome.');
+   return;
+  }
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+  if(standalone){if(typeof toast==='function')toast('التطبيق مثبت بالفعل على جهازك.');return;}
+  if(typeof toast==='function')toast('من Chrome افتح ⋮ ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».');
+ });
+}

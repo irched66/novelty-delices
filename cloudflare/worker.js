@@ -71,8 +71,9 @@ async function route(request, env, origin) {
       return fail("Use a valid email and a password of at least 12 characters",400,origin);
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
     const hash = await passwordHash(password,salt);
-    await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) VALUES (?,?,?,?,?)")
+    const created=await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM admins)")
       .bind(id(),email,hash,salt,ITERATIONS).run();
+    if (!created.meta.changes) return fail("Initial setup is already closed",409,origin);
     return response({ok:true,message:"Admin created. Sign in now."},201,origin);
   }
   if (path === "/api/auth/login" && request.method === "POST") {
@@ -131,10 +132,12 @@ async function route(request, env, origin) {
   if (path === "/api/admin/products" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid product",400,origin);
     const name=clean(x.name_ar,180), values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
+    const imageUrl=clean(x.image_url,2000);
+    let imageParsed; if(imageUrl){try{imageParsed=new URL(imageUrl);}catch{return fail("Invalid product image URL",400,origin);}if(!["http:","https:"].includes(imageParsed.protocol))return fail("Invalid product image URL",400,origin);}
     if (!name||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Arabic name and at least one valid price are required",400,origin);
     const productId=id(), basePrice=Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0]));
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",basePrice,clean(x.image_url,2000)||null,x.active===false?0:1),
+      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",basePrice,imageUrl||null,x.active===false?0:1),
       ...priceStatements(productId,x)
     ]);
     return response({ok:true,id:productId},201,origin);
@@ -143,9 +146,11 @@ async function route(request, env, origin) {
   if (productMatch && request.method === "PUT") {
     const x=await body(request); if (!x) return fail("Invalid product",400,origin);
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
+    const imageUrl=clean(x.image_url,2000);
+    let imageParsed; if(imageUrl){try{imageParsed=new URL(imageUrl);}catch{return fail("Invalid product image URL",400,origin);}if(!["http:","https:"].includes(imageParsed.protocol))return fail("Invalid product image URL",400,origin);}
     if (!clean(x.name_ar,180)||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Invalid product fields",400,origin);
     await env.DB.batch([
-      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]),
+      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),imageUrl||null,x.active===false?0:1,productMatch[1]),
       env.DB.prepare("DELETE FROM product_prices WHERE product_id=?").bind(productMatch[1]),
       ...priceStatements(productMatch[1],x)
     ]);

@@ -126,7 +126,7 @@ function updateAlgeriaClock(){
 updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);
 const statText={
  ar:{visitors:'عدد الزوار',downloads:'مرات تثبيت التطبيق',install:'تنزيل التطبيق'},
- fr:{visitors:'Visiteurs',downloads:'Téléchargements et installations',install:'Installer l’application'},
+ fr:{visitors:'Visiteurs',downloads:'Installations de l’application',install:'Installer l’application'},
  en:{visitors:'Visitors',downloads:'App installations',install:'Install app'}
 };
 function updateStatLabels(){const x=statText[lang]||statText.ar;$('[data-stat="visitors"]').forEach(e=>e.textContent=x.visitors);$('[data-stat="downloads"]').forEach(e=>e.textContent=x.downloads);const b=$('#installAppBtn');if(b)b.textContent=x.install;}

@@ -135,9 +135,9 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
 
 // NOVA quality and interaction fixes (2026-12-21).
 function novaNormalise(value){
- return String(value||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
+ return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
-  .replace(/ة/g,'ه').replace(/[^\\p{L}\\p{N}]+/gu,' ').trim();
+  .replace(/ة/g,'ه').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 }
 function novaReply(question){
  const raw=String(question||'').trim(), q=novaNormalise(raw);

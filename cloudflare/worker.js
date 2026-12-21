@@ -234,6 +234,11 @@ async function route(request, env, origin) {
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
 
+  if (path === "/api/media" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,file_key,media_type,created_at FROM media ORDER BY created_at DESC LIMIT 100").all();
+    return response({items:rows.results.map(x=>({...x,url:x.file_key,type:x.media_type}))},200,origin);
+  }
+
   if (path === "/api/settings" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT key,value FROM settings").all();
     return response({settings:Object.fromEntries(rows.results.map(x=>[x.key,x.value]))},200,origin);

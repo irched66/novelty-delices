@@ -398,3 +398,57 @@ if(novaLauncher){
  $('#novaForm').onsubmit=e=>{e.preventDefault();novaSend($('#novaInput').value)};
  $$('[data-nova-quick]').forEach(button=>button.onclick=()=>novaSend(button.dataset.novaQuick));
 }
+
+
+/* PUBLIC CUSTOMER REVIEWS — moderated before publication. */
+(()=>{
+ const form=document.querySelector('#publicReviewForm');
+ const list=document.querySelector('#publicReviewList');
+ const status=document.querySelector('#reviewFormStatus');
+ if(!form||!list||!status)return;
+ const copy={
+  ar:{eyebrow:'آراء زبائننا',title:'تجاربكم تهمنا',intro:'يسعدنا سماع رأيكم في تجربتكم مع NOVELTY DÉLICES.',name:'الاسم',email:'البريد الإلكتروني (اختياري)',rating:'التقييم',comment:'رأيكم',submit:'إرسال التقييم',loading:'جارٍ تحميل التقييمات…',empty:'لا توجد تقييمات منشورة بعد. كونوا أول من يشارك تجربته.',pending:'شكراً لكم! وصل تقييمكم، وسيظهر بعد مراجعته من الإدارة.',sendError:'تعذر إرسال التقييم الآن. حاولوا مجدداً لاحقاً.',loadError:'تعذر تحميل التقييمات حالياً.',date:'ar-DZ'},
+  fr:{eyebrow:'Avis de nos clients',title:'Votre expérience compte',intro:'Nous serions ravis de connaître votre expérience avec NOVELTY DÉLICES.',name:'Nom',email:'E-mail (facultatif)',rating:'Note',comment:'Votre avis',submit:'Envoyer mon avis',loading:'Chargement des avis…',empty:'Aucun avis publié pour le moment. Soyez le premier à partager votre expérience.',pending:'Merci ! Votre avis a été reçu et sera publié après validation par notre équipe.',sendError:'Impossible d’envoyer votre avis pour le moment. Réessayez plus tard.',loadError:'Les avis sont momentanément indisponibles.',date:'fr-DZ'},
+  en:{eyebrow:'Customer reviews',title:'Your experience matters',intro:'We would love to hear about your experience with NOVELTY DÉLICES.',name:'Name',email:'Email (optional)',rating:'Rating',comment:'Your review',submit:'Submit review',loading:'Loading reviews…',empty:'No reviews have been published yet. Be the first to share your experience.',pending:'Thank you! Your review was received and will appear after moderation.',sendError:'Your review could not be sent. Please try again later.',loadError:'Reviews are temporarily unavailable.',date:'en-DZ'}
+ };
+ const current=()=>copy[document.querySelector('#language')?.value||'ar']||copy.ar;
+ function translate(){
+  const t=current();
+  document.querySelectorAll('[data-review-key]').forEach(el=>{const key=el.dataset.reviewKey;if(t[key])el.textContent=t[key]});
+  const email=form.elements.email; if(email)email.placeholder=t.email;
+ }
+ function showMessage(message,isError=false){status.textContent=message;status.classList.toggle('error',!!isError)}
+ async function load(){
+  const t=current();list.replaceChildren();
+  const loading=document.createElement('p');loading.textContent=t.loading;list.append(loading);
+  try{
+   const api=window.NOVELTY_API;if(!api?.request)throw new Error('API unavailable');
+   const data=await api.request('/api/reviews');list.replaceChildren();
+   if(!Array.isArray(data.items)||!data.items.length){const empty=document.createElement('p');empty.className='review-empty';empty.textContent=current().empty;list.append(empty);return}
+   for(const item of data.items){
+    const card=document.createElement('article');card.className='review-card';
+    const top=document.createElement('div');top.className='review-card-head';
+    const name=document.createElement('strong');name.textContent=String(item.customer_name||'زبون NOVELTY');
+    const stars=document.createElement('span');stars.className='review-stars';stars.textContent='★'.repeat(Math.max(0,Math.min(5,Number(item.rating)||0)));
+    stars.setAttribute('aria-label',String(item.rating||0)+'/5');
+    top.append(name,stars);
+    const comment=document.createElement('p');comment.textContent=String(item.comment||'');
+    card.append(top,comment);
+    if(item.created_at){const date=new Date(item.created_at);if(!Number.isNaN(date.getTime())){const time=document.createElement('small');time.textContent=date.toLocaleDateString(current().date);card.append(time)}}
+    list.append(card);
+   }
+  }catch(_){list.replaceChildren();const error=document.createElement('p');error.className='review-empty';error.textContent=current().loadError;list.append(error)}
+ }
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();const t=current(),button=form.querySelector('[type="submit"]');button.disabled=true;
+  const values=new FormData(form);
+  try{
+   const api=window.NOVELTY_API;if(!api?.request)throw new Error('API unavailable');
+   await api.request('/api/reviews',{method:'POST',body:JSON.stringify({customer_name:String(values.get('customer_name')||'').trim(),email:String(values.get('email')||'').trim(),rating:Number(values.get('rating')),comment:String(values.get('comment')||'').trim()})});
+   form.reset();showMessage(current().pending);await load();
+  }catch(_){showMessage(t.sendError,true)}
+  finally{button.disabled=false}
+ });
+ document.querySelector('#language')?.addEventListener('change',()=>{translate();load()});
+ translate();load();
+})();

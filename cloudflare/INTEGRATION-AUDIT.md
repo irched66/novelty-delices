@@ -48,7 +48,7 @@ The repository now includes `.github/workflows/deploy-cloudflare-worker.yml`. It
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to deploy Workers and manage the named D1 database.
 - `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID containing the Worker and D1 database.
 
-The workflow then applies the migrations in order, deploys the Worker, checks health/public API endpoints, and verifies that unauthenticated admin access is rejected. Existing Worker secrets `BOOTSTRAP_SECRET` and `SESSION_SECRET` must remain configured in Cloudflare; their values are never stored in GitHub or this repository.
+After this workflow file is merged to the repository's default branch, it can be started from GitHub Actions. The workflow then applies the migrations in order, deploys the Worker, checks health/public API endpoints, and verifies that unauthenticated admin access is rejected. Existing Worker secrets `BOOTSTRAP_SECRET` and `SESSION_SECRET` must remain configured in Cloudflare; their values are never stored in GitHub or this repository.
 
 ## Safe rollout sequence
 

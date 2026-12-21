@@ -74,7 +74,7 @@ $$('.admin-tabs button').forEach(b=>b.onclick=()=>{$$('.admin-tabs button').forE
 $('#productForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),file=f.get('image'),p={title:f.get('title'),category:f.get('category'),description:f.get('description'),piece:f.get('piece'),kg:f.get('kg'),half:f.get('half'),wholesale:f.get('wholesale'),image:''};if(file&&file.size){let r=new FileReader();r.onload=()=>{p.image=r.result;products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')};r.readAsDataURL(file)}else{products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')}};
 $('#mediaUpload').onchange=e=>{[...e.target.files].forEach(file=>{let r=new FileReader();r.onload=()=>{media.push({name:file.name,type:file.type,url:r.result});persist();renderMedia();renderAdmin()};r.readAsDataURL(file)})};
 $('#saveSettings').onclick=()=>{settings={whatsapp:$('#whatsappSetting').value,email:$('#emailSetting').value,delivery:$('#deliverySetting').value};localStorage.setItem('noveltySettings',JSON.stringify(settings));toast('حُفظت الإعدادات على هذا الجهاز')};
-$('#orderForm').onsubmit=e=>{
+$('#orderForm').onsubmit=async e=>{
  e.preventDefault();
  const form=e.target, f=new FormData(form), submit=form.querySelector('[type="submit"]');
  const wilayaOption=$('#wilayaSelect').selectedOptions[0], dairaOption=$('#dairaSelect').selectedOptions[0], communeOption=$('#communeSelect').selectedOptions[0];
@@ -91,11 +91,7 @@ $('#orderForm').onsubmit=e=>{
   'التفاصيل: '+String(f.get('details')||''),
   cartText?'المنتجات المختارة: '+cartText:''
  ].filter(Boolean);
- if(!settings.whatsapp){
-  toast('رقم واتساب غير مضبوط. افتح إعدادات الموقع وأضف الرقم الدولي.');
-  return;
- }
- if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Ouverture de WhatsApp…':lang==='en'?'Opening WhatsApp…':'جارٍ فتح واتساب…'}
+ if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Enregistrement…':lang==='en'?'Saving…':'جارٍ تسجيل الطلب…'}
  const orderItems=cart.length?cart.map(x=>({name:x.title,price:Number(x.price)||0,quantity:1})):[{name:String(f.get('details')||'طلب استفسار'),price:0,quantity:1}];
  let savedToDatabase=false;
  try{
@@ -107,6 +103,11 @@ $('#orderForm').onsubmit=e=>{
   })});
   savedToDatabase=apiResult.ok;
  }catch(_){}
+ if(!settings.whatsapp){
+  toast(savedToDatabase?'تم تسجيل طلبكم بنجاح. رقم واتساب غير مضبوط حالياً.':'تعذر حفظ الطلب ورقم واتساب غير مضبوط؛ يرجى المحاولة لاحقاً.');
+  if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}
+  return;
+ }
  const url='https://wa.me/'+String(settings.whatsapp).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(lines.join('\n'));
  toast(savedToDatabase?'تم تسجيل الطلب وإرسال تفاصيله عبر واتساب.':'تعذر تسجيل الطلب في قاعدة البيانات؛ سيتم فتح واتساب لإرسال الاستفسار فقط.');
  window.location.href=url;
@@ -124,9 +125,9 @@ function updateAlgeriaClock(){
 }
 updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);
 const statText={
- ar:{visitors:'عدد الزوار',downloads:'عدد التنزيلات والتثبيتات',install:'تنزيل التطبيق'},
+ ar:{visitors:'عدد الزوار',downloads:'مرات تثبيت التطبيق',install:'تنزيل التطبيق'},
  fr:{visitors:'Visiteurs',downloads:'Téléchargements et installations',install:'Installer l’application'},
- en:{visitors:'Visitors',downloads:'Downloads and installs',install:'Install app'}
+ en:{visitors:'Visitors',downloads:'App installations',install:'Install app'}
 };
 function updateStatLabels(){const x=statText[lang]||statText.ar;$('[data-stat="visitors"]').forEach(e=>e.textContent=x.visitors);$('[data-stat="downloads"]').forEach(e=>e.textContent=x.downloads);const b=$('#installAppBtn');if(b)b.textContent=x.install;}
 async function refreshAnalytics(){

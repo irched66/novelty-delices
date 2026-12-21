@@ -1,5 +1,5 @@
 const CACHE='novelty-delices-v9';
-const ASSETS=['/','/index.html','/styles.css?v=3','/planner.css','/planner.js','/viewer.js','/app.js','/pwa-install.js','/manifest.webmanifest','/Screenshot_20261221-134833.jpg','/images%20(6).jpeg','/575261792_1797857305924870.mp4?v=2','/data/algeria-admin.json'];
+const ASSETS=['/','/index.html','/styles.css?v=3','/planner.css','/planner.js','/viewer.js','/app.js','/assistant.css','/assistant.js','/pwa-install.js','/manifest.webmanifest','/Screenshot_20261221-134833.jpg','/images%20(6).jpeg','/575261792_1797857305924870.mp4?v=2','/data/algeria-admin.json'];
 self.addEventListener('install',event=>{self.skipWaiting();event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).catch(()=>{}));});
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{const request=event.request;if(request.method!=='GET')return;const url=new URL(request.url);if(url.origin!==self.location.origin)return;

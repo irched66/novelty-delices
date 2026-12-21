@@ -1,15 +1,15 @@
 # NOVELTY DÉLICES Cloudflare API
 
-This folder contains the first backend implementation for the existing D1 database. It does not modify the Render static site until the frontend is explicitly switched to the API.
+This folder contains the shared Cloudflare Worker backend and the NOVELTY DÉLICES storefront integration on the `fix/backend-integration-2026-12-21` branch. The public `main` branch and production deployment remain unchanged until the reviewed pull request is merged and the guarded deployment workflow is approved.
 
 ## Existing D1 binding
 - Binding: `DB`
 - Database: `novelty-delices`
 - Database ID: `05f6ea8d-6b22-425d-85f1-66dd201ba609`
 
-## Database migration (additive)
+## Database migrations (additive)
 
-Before deploying the updated Worker, review `migrations/0001_add_prices_variants_order_items.sql`. It creates only the missing pricing, variant, and order-line tables/indexes; it does not drop or rewrite existing product/order records. Apply it to the verified `novelty-delices` D1 database from this folder with `npx wrangler d1 migrations apply novelty-delices --remote`. Confirm the database name and ID in Cloudflare before applying. Never apply this migration to another ANRSH or unrelated database.
+Review all files in `migrations/` before deployment. They create price tiers, product variants, order line items, the product category, and isolated analytics tables. The analytics tables deliberately use the new names `novelty_analytics_visits` and `novelty_analytics_downloads`; the legacy `site_visits_daily` and `site_downloads` tables are preserved untouched. No migration drops existing products, orders, admins, media, reviews, settings, or legacy counters. Apply only to the verified `novelty-delices` D1 database with `npx wrangler d1 migrations apply novelty-delices --remote`. Confirm the database name and ID in Cloudflare before applying. Never apply these migrations to another ANRSH or unrelated database.
 
 ## Deploy
 1. In Cloudflare Dashboard, open **Workers & Pages** → **Create** → **Worker**.
@@ -26,10 +26,11 @@ Before deploying the updated Worker, review `migrations/0001_add_prices_variants
 8. After the first admin is created, bootstrap automatically closes.
 
 ## API
-- Public: `GET /api/health`, `GET /api/products`, `GET /api/settings`, `GET /api/reviews`
+- Public: `GET /api/health`, `GET /api/products`, `GET /api/settings`, `GET /api/reviews`, `GET /api/analytics`
+- Privacy-preserving analytics: `POST /api/analytics/visit` stores a random browser UUID and Algeria-local date; `POST /api/analytics/download` records only confirmed PWA installation events.
 - Public writes: `POST /api/orders`, `POST /api/reviews` (reviews remain pending)
 - Admin bearer token: `POST /api/auth/login`
-- Admin products: `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id`
+- Admin products: `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id` (the storefront admin supports create, edit, and soft-archive)
 - Admin orders: `GET /api/admin/orders`, `PATCH /api/admin/orders/:id`
 - Admin reviews: `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id`
 - Admin settings: `PUT /api/admin/settings`
@@ -38,7 +39,7 @@ Before deploying the updated Worker, review `migrations/0001_add_prices_variants
 Media endpoints store metadata only. Shared image/video upload is intentionally disabled until a reliable no-cost object-storage option is approved. Do not upload image/video bytes to D1 or claim a browser-local file is shared.
 
 ## Important
-- Current public website remains a static Render site. This API is not yet connected to the frontend.
+- The integrated frontend on this branch uses the Worker for shared products, orders, settings, media metadata, and analytics. The live production website remains on `main` until the PR is merged and deployment is explicitly approved.
 - Do not change or delete any existing D1 tables.
 - Do not put either secret in GitHub, frontend JavaScript, or chat.
 - Restrict the Worker CORS origin to the exact production site before launch.

@@ -114,5 +114,121 @@ $('#orderForm').onsubmit=e=>{
  window.location.href=url;
  if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}
 };
+
+// NOVA virtual shop assistant: answers from the products and settings available on this device.
+function novaAddMessage(text,who='bot',htmlMode=false){const host=$('#novaMessages');const item=document.createElement('div');item.className='nova-message '+(who==='user'?'nova-user':'nova-bot');if(htmlMode)item.innerHTML=text;else item.textContent=text;host.append(item);host.scrollTop=host.scrollHeight;}
+function novaReply(question){const q=String(question||'').toLowerCase();const address='حي عدل CSCEC، مسكن 1288، العمارة A3، رقم 31، علي منجلي، الخروب، ولاية قسنطينة، الجزائر';const phone=String(settings.whatsapp||'213674769301').replace(/[^0-9]/g,'');
+ const matches=products.filter(p=>q.includes(String(p.title||'').toLowerCase())||String(p.title||'').toLowerCase().split(/\s+/).some(w=>w.length>3&&q.includes(w)));
+ if(/عنوان|العنوان|وين|موقع|adresse|address|location/.test(q)){return 'عنواننا: '+address+'\\n<a href="https://www.google.com/maps/dir/?api=1&destination=NOVELTY%20D%C3%89LICES%2C%20Cit%C3%A9%20AADL%20CSCEC%2C%20Ali%20Mendjeli%2C%20El%20Khroub%2C%20Constantine%2C%20Algeria" target="_blank" rel="noopener">افتحي Google Maps للوصول إلينا</a><br>يمكنك أيضاً الاتصال أو مراسلتنا مباشرة: <a href="tel:+213674769301">0674 76 93 01</a> · <a href="https://wa.me/'+phone+'" target="_blank" rel="noopener">واتساب</a>';}
+ if(/هاتف|رقم|اتصال|واتساب|whatsapp|telephone|phone|contact/.test(q)){return 'يسعدنا تواصلك! 🌷<br><a href="tel:+213674769301">اتصلي بنا: 0674 76 93 01</a><br><a href="https://wa.me/'+phone+'" target="_blank" rel="noopener">افتحي محادثة واتساب</a>';}
+ if(/منتج|منتجات|أسعار|السعر|ثمن|كم|price|product|catalogue|prix/.test(q)||matches.length){if(!products.length)return 'قائمة المنتجات والأسعار لم تُنشر بعد. أخبريني باسم الحلوى التي تريدينها وسأساعدك في إرسال استفسار للمتجر، أو تواصلي معنا عبر <a href="https://wa.me/'+phone+'" target="_blank" rel="noopener">واتساب</a>.';const list=matches.length?matches:products;return 'هذه المعلومات المسجلة لدينا حالياً 🌸<br>'+list.slice(0,8).map(p=>'<b>'+escapeHtml(p.title)+'</b> — '+[['piece','بالقطعة'],['kg','بالكيلوغرام'],['half','نصف الجملة'],['wholesale','الجملة']].filter(([k])=>p[k]!==''&&p[k]!=null).map(([k,n])=>n+': '+Number(p[k]).toLocaleString('fr-DZ')+' دج').join(' · ')||'السعر عند الاستفسار').join('<br>')+'<br>هل تريدين إضافة صنف إلى طلبك؟';}
+ if(/كيلو|كغ|kg|كمية|كبير|جملة|تخفيض|خصم|remise|gros|bulk|discount/.test(q)){return 'للكميات الكبيرة نراجع سعر الجملة حسب الصنف والكمية. 🌸 لا أريد إعطاءك تخفيضاً غير مؤكد؛ اكتبي اسم الحلوى والكمية المطلوبة وسأجهز لك رسالة مباشرة للمتجر.';}
+ if(/توصيل|livraison|delivery|ولاية/.test(q)){return 'نستقبل الاستفسارات من جميع ولايات الجزائر، لكن إمكانية التوصيل وتكلفته تُؤكّدان حسب منطقتك قبل تثبيت الطلب.';}
+ return 'بكل سرور! 🌸 اسأليني عن اسم الحلوى أو السعر أو الكمية أو التوصيل. وإذا لم تكن المعلومة مسجلة، أوصلك مباشرة بالمتجر حتى لا أعطيك جواباً غير مؤكد.';
+}
+function novaSend(question){const value=String(question||'').trim();if(!value)return;novaAddMessage(value,'user');$('#novaInput').value='';const reply=novaReply(value);const safe=reply.replace(/\\n/g,'<br>');novaAddMessage(safe,'bot',true);}
+$('#novaLauncher').onclick=()=>{const panel=$('#novaPanel'),open=panel.hidden;panel.hidden=!open;$('#novaLauncher').setAttribute('aria-expanded',String(open));if(open)$('#novaInput').focus()};$('#novaClose').onclick=()=>{$('#novaPanel').hidden=true;$('#novaLauncher').setAttribute('aria-expanded','false')};$('#novaForm').onsubmit=e=>{e.preventDefault();novaSend($('#novaInput').value)};$('[data-nova-quick]').forEach(b=>b.onclick=()=>novaSend(b.dataset.novaQuick));
+
 $('#year').textContent=new Date().getFullYear();renderWilayas();renderProducts();renderCart();renderMedia();if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery)$('#deliverySetting').value=settings.delivery;
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+
+
+// NOVA quality and interaction fixes (2026-12-21).
+function novaNormalise(value){
+ return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+  .replace(/ة/g,'ه').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+function novaReply(question){
+ const raw=String(question||'').trim(), q=novaNormalise(raw);
+ const address='حي عدل CSCEC، مسكن 1288، العمارة A3، رقم 31، علي منجلي، الخروب، ولاية قسنطينة، الجزائر';
+ const phone=String(settings.whatsapp||'').replace(/[^0-9]/g,'');
+ const phoneDisplay=phone.startsWith('213')?'0'+phone.slice(3):phone;
+ const mapUrl='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(address);
+ const waUrl=phone?'https://wa.me/'+phone:'';
+ const contactLink=phone?'<a href="tel:+'+phone+'">اتصال: '+escapeHtml(phoneDisplay)+'</a> · <a href="'+waUrl+'" target="_blank" rel="noopener">واتساب</a>':'يرجى ضبط رقم التواصل من إعدادات الإدارة.';
+ const addressIntent=/(عنوان|العنوان|وين|موقع|مكان|adresse|address|location|where)/.test(q);
+ const contactIntent=/(هاتف|رقم|اتصال|اتصل|واتساب|whatsapp|telephone|phone|contact)/.test(q);
+ const deliveryIntent=/(توصيل|توصيل|livraison|delivery|ولاية)/.test(q);
+ const bulkIntent=/(كيلو|كغ|kg|كمية|كبير|جمله|نصف الجمله|تخفيض|خصم|remise|gros|bulk|discount|بالجمله)/.test(q);
+ const words=q.split(' ').filter(w=>w.length>2);
+ const matches=products.filter(p=>{
+  const title=novaNormalise(p.title);
+  return title && (q.includes(title)||title.split(' ').some(w=>w.length>2&&words.includes(w)));
+ });
+ if(addressIntent) return 'عنواننا: '+address+'<br><a href="'+mapUrl+'" target="_blank" rel="noopener">افتحي Google Maps للوصول إلينا</a><br>'+contactLink;
+ if(contactIntent) return 'يسعدنا تواصلك! 🌷<br>'+contactLink;
+ if(deliveryIntent) return 'نستقبل الاستفسارات من جميع ولايات الجزائر. إمكانية التوصيل وتكلفته تُؤكّدان حسب منطقتك قبل تثبيت الطلب. 🌸';
+ if(bulkIntent){
+  if(matches.length){
+   const p=matches[0], tiers=[['piece','بالقطعة'],['kg','بالكيلوغرام'],['half','نصف الجملة'],['wholesale','الجملة']]
+    .filter(([key])=>p[key]!==''&&p[key]!=null&&Number.isFinite(Number(p[key]))&&Number(p[key])>=0)
+    .map(([key,label])=>label+': '+Number(p[key]).toLocaleString('fr-DZ')+' دج');
+   return 'بالنسبة إلى '+escapeHtml(p.title)+' 🌸'+(tiers.length?'<br>'+tiers.join('<br>'):'<br>السعر غير مسجل حالياً.')
+    +'<br>الكميات الكبيرة قد يكون لها سعر خاص، لكن التخفيض والهدية لا يُؤكّدان إلا بعد مراجعة المتجر للكمية المطلوبة.';
+  }
+  return 'بكل سرور! 🌸 اكتبي اسم الحلوى والكمية المطلوبة (مثلاً: 2 كيلو مقرود)، وسأعرض لك الأسعار المسجلة. أي تخفيض أو هدية يؤكدهما المتجر قبل الطلب.';
+ }
+ if(/منتج|منتجات|اسعار|السعر|ثمن|كم|price|product|catalogue|prix/.test(q)||matches.length){
+  if(!products.length) return 'قائمة المنتجات والأسعار لم تُنشر بعد. يمكنك مراسلتنا مباشرة عبر '+(waUrl?'<a href="'+waUrl+'" target="_blank" rel="noopener">واتساب</a>':'إعدادات التواصل')+'.';
+  const list=matches.length?matches:products;
+  return 'هذه الأسعار المسجلة لدينا حالياً 🌸<br>'+list.slice(0,8).map(p=>{
+   const prices=[['piece','بالقطعة'],['kg','بالكيلوغرام'],['half','نصف الجملة'],['wholesale','الجملة']]
+    .filter(([key])=>p[key]!==''&&p[key]!=null&&Number.isFinite(Number(p[key]))&&Number(p[key])>=0)
+    .map(([key,label])=>label+': '+Number(p[key]).toLocaleString('fr-DZ')+' دج').join(' · ');
+   return '<b>'+escapeHtml(p.title)+'</b> — '+(prices||'السعر عند الاستفسار');
+  }).join('<br>')+'<br>السعر والتوفر النهائي يؤكدهما المتجر.';
+ }
+ return 'أهلاً بك 🌸 اسأليني عن اسم الحلوى أو السعر أو الكمية أو التوصيل. وإذا لم تكن المعلومة مسجلة، سأوجهك للمتجر حتى لا أعطيك جواباً غير مؤكد.';
+}
+function novaSend(question){
+ const value=String(question||'').trim(); if(!value)return;
+ novaAddMessage(escapeHtml(value),'user',true);
+ $('#novaInput').value='';
+ novaAddMessage(novaReply(value),'bot',true);
+}
+const novaLauncherButton=$('#novaLauncher');
+if(novaLauncherButton){
+ novaLauncherButton.onclick=()=>{
+  novaLauncherButton.classList.remove('nova-tapped');
+  void novaLauncherButton.offsetWidth;
+  novaLauncherButton.classList.add('nova-tapped');
+  window.setTimeout(()=>novaLauncherButton.classList.remove('nova-tapped'),1500);
+  const panel=$('#novaPanel'),open=panel.hidden;
+  panel.hidden=!open;
+  novaLauncherButton.setAttribute('aria-expanded',String(open));
+  if(open)$('#novaInput').focus();
+ };
+}
+
+
+// Progressive Web App installation button (Chrome/Android and supported browsers).
+let noveltyInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{
+ event.preventDefault();
+ noveltyInstallPrompt=event;
+ const button=document.querySelector('#installApp');
+ if(button){button.hidden=false;button.classList.add('install-ready');button.textContent='⬇ تثبيت التطبيق';}
+});
+window.addEventListener('appinstalled',()=>{
+ noveltyInstallPrompt=null;
+ const button=document.querySelector('#installApp');
+ if(button){button.textContent='✓ تم التثبيت';button.classList.remove('install-ready');}
+ if(typeof toast==='function')toast('تم تثبيت NOVELTY DÉLICES بنجاح 🌸');
+});
+const noveltyInstallButton=document.querySelector('#installApp');
+if(noveltyInstallButton){
+ noveltyInstallButton.addEventListener('click',async()=>{
+  if(noveltyInstallPrompt){
+   noveltyInstallPrompt.prompt();
+   const choice=await noveltyInstallPrompt.userChoice;
+   noveltyInstallPrompt=null;
+   if(choice&&choice.outcome==='accepted'){noveltyInstallButton.textContent='✓ جارٍ التثبيت';}
+   else if(typeof toast==='function')toast('يمكنك تثبيت الموقع لاحقاً من قائمة Chrome.');
+   return;
+  }
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+  if(standalone){if(typeof toast==='function')toast('التطبيق مثبت بالفعل على جهازك.');return;}
+  if(typeof toast==='function')toast('من Chrome افتح ⋮ ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».');
+ });
+}

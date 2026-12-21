@@ -65,7 +65,7 @@ function renderProducts(cat='all'){
   prices.forEach(([key,value])=>{const o=document.createElement('option');o.value=key;o.textContent=labels[['piece','kg','half','wholesale'].indexOf(key)]+' — '+Number(value).toLocaleString('fr-DZ')+' دج';select.append(o)});
   if(!prices.length){select.disabled=true;const o=document.createElement('option');o.textContent=lang==='fr'?'Prix sur demande':lang==='en'?'Price on request':'السعر عند الاستفسار';select.append(o)}
   add.textContent=lang==='fr'?'Ajouter à la demande':lang==='en'?'Add to request':'أضف إلى الطلب';
-  add.onclick=()=>{const chosen=prices.find(x=>x[0]===select.value);cart.push({title:p.title,price:chosen?Number(chosen[1]):0,priceType:chosen?labels[['piece','kg','half','wholesale'].indexOf(chosen[0])]:'السعر عند الاستفسار'});persist();renderCart();toast(lang==='fr'?'Ajouté à votre demande':lang==='en'?'Added to your request':'أُضيف المنتج إلى قائمة الطلب')};
+  add.onclick=()=>{const chosen=prices.find(x=>x[0]===select.value);cart.push({product_id:p.id||'',title:p.title,price:chosen?Number(chosen[1]):0,price_key:chosen?({piece:'piece',kg:'kg',half:'half_wholesale',wholesale:'wholesale'}[chosen[0]]):'custom',priceType:chosen?labels[['piece','kg','half','wholesale'].indexOf(chosen[0])]:'السعر عند الاستفسار',quantity:1});persist();renderCart();toast(lang==='fr'?'Ajouté à votre demande':lang==='en'?'Added to your request':'أُضيف المنتج إلى قائمة الطلب')};
   grid.append(card);
  });
 }
@@ -87,7 +87,7 @@ $$('.admin-tabs button').forEach(b=>b.onclick=()=>{$$('.admin-tabs button').forE
 $('#productForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),file=f.get('image'),p={title:f.get('title'),category:f.get('category'),description:f.get('description'),piece:f.get('piece'),kg:f.get('kg'),half:f.get('half'),wholesale:f.get('wholesale'),image:''};if(file&&file.size){let r=new FileReader();r.onload=()=>{p.image=r.result;products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')};r.readAsDataURL(file)}else{products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')}};
 $('#mediaUpload').onchange=e=>{[...e.target.files].forEach(file=>{let r=new FileReader();r.onload=()=>{media.push({name:file.name,type:file.type,url:r.result});persist();renderMedia();renderAdmin()};r.readAsDataURL(file)})};
 $('#saveSettings').onclick=()=>{settings={whatsapp:$('#whatsappSetting').value,email:$('#emailSetting').value,delivery:$('#deliverySetting').value};localStorage.setItem('noveltySettings',JSON.stringify(settings));toast('حُفظت الإعدادات على هذا الجهاز')};
-$('#orderForm').onsubmit=e=>{
+$('#orderForm').onsubmit=async e=>{
  e.preventDefault();
  const form=e.target, f=new FormData(form), submit=form.querySelector('[type="submit"]');
  const wilayaOption=$('#wilayaSelect').selectedOptions[0], dairaOption=$('#dairaSelect').selectedOptions[0], communeOption=$('#communeSelect').selectedOptions[0];
@@ -110,9 +110,83 @@ $('#orderForm').onsubmit=e=>{
  }
  if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Ouverture de WhatsApp…':lang==='en'?'Opening WhatsApp…':'جارٍ فتح واتساب…'}
  const url='https://wa.me/'+String(settings.whatsapp).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(lines.join('\n'));
- toast('سيتم إرسال طلب الاستفسار عبر واتساب. لم يُسجّل في قاعدة بيانات حالياً.');
- window.location.href=url;
+ try {
+  const result=await window.NOVELTY_API.request('/api/orders',{method:'POST',body:JSON.stringify({
+   customer_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim(),
+   address:[String(f.get('daira')||''),String(f.get('commune')||''),String(f.get('postalCode')||'')].filter(Boolean).join(' · '),
+   wilaya:wilayaOption?.textContent||'',commune:communeOption?.textContent||'',
+   items:cart.length?cart.map(x=>({product_id:x.product_id||null,title:x.title,price:x.price,price_key:x.price_key||'custom',quantity:x.quantity||1})):
+    [{title:String(f.get('details')||'Demande personnalisée'),price:0,price_key:'custom',quantity:1}],
+   total:cart.reduce((sum,x)=>sum+Number(x.price||0)*Number(x.quantity||1),0)
+  })});
+  toast(lang==='fr'?'Demande enregistrée avec succès.':lang==='en'?'Your request was saved successfully.':'تم تسجيل طلبكم بنجاح في قاعدة البيانات.');
+  cart=[];persist();renderCart();form.reset();
+ } catch(err) {
+  toast(lang==='fr'?'Enregistrement impossible. WhatsApp va s’ouvrir.':lang==='en'?'Could not save. Opening WhatsApp instead.':'تعذر حفظ الطلب الآن. سيتم فتح واتساب كبديل.');
+  window.location.href=url;
+ }
  if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}
 };
 $('#year').textContent=new Date().getFullYear();renderWilayas();renderProducts();renderCart();renderMedia();if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery)$('#deliverySetting').value=settings.delivery;
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+
+
+/* NOVELTY DÉLICES — shared Cloudflare API integration */
+(()=>{
+ const API_BASE='https://novelty-delices-api.irched2521.workers.dev';
+ const tokenKey='noveltyAdminToken';
+ const api={
+  async request(path,options={}){
+   const headers={'content-type':'application/json',...(options.headers||{})};
+   const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
+   const res=await fetch(API_BASE+path,{...options,headers});
+   const data=await res.json().catch(()=>({error:'Invalid server response'}));
+   if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+   return data;
+  }
+ };
+ window.NOVELTY_API=api;
+ const fromRow=p=>({id:p.id,title:p.name_ar||p.name_fr||p.name_en||'NOVELTY',name_ar:p.name_ar,name_fr:p.name_fr,name_en:p.name_en,category:p.category||'traditional',description:p.description||'',piece:p.piece??p.price??'',kg:p.kg??'',half:p.half_wholesale??'',wholesale:p.wholesale??'',image:p.image_url||''});
+ async function loadPublicProducts(){
+  try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){console.warn('NOVELTY API products:',err.message);}
+ }
+ const adminDrawer=$('.admin-drawer');
+ if(adminDrawer){
+  const auth=document.createElement('form');auth.id='noveltyAdminLogin';auth.style.cssText='padding:14px;margin:12px 0;border:1px solid #d8c6b3;border-radius:12px;display:grid;gap:8px';
+  auth.innerHTML='<strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button><small id="noveltyAdminStatus">بيانات الإدارة محفوظة على الخادم، وليست على هذا الجهاز.</small><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
+  adminDrawer.insertBefore(auth,adminDrawer.children[1]||null);
+  auth.onsubmit=async e=>{e.preventDefault();const f=new FormData(auth);const b=auth.querySelector('[type=submit]');b.disabled=true;try{const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});sessionStorage.setItem(tokenKey,d.token);$('#noveltyAdminStatus').textContent='تم تسجيل الدخول. جارٍ تحميل بيانات الإدارة.';await loadAdmin();}catch(err){$('#noveltyAdminStatus').textContent='تعذر الدخول: '+err.message;}finally{b.disabled=false;}};
+  $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);$('#noveltyAdminStatus').textContent='تم تسجيل الخروج.';};
+ }
+ async function loadAdmin(){
+  if(!sessionStorage.getItem(tokenKey))return;
+  try{
+   const [p,o,r,m]=await Promise.all([api.request('/api/admin/products'),api.request('/api/admin/orders'),api.request('/api/admin/reviews'),api.request('/api/admin/media')]);
+   products=p.items.map(fromRow);renderProducts();renderAdmin();
+   const status=$('#noveltyAdminStatus');if(status)status.textContent='متصل بالخادم · المنتجات: '+p.items.length+' · الطلبات: '+o.items.length+' · التقييمات: '+r.items.length+' · ملفات الوسائط: '+m.items.length;
+   const orderPanel=document.createElement('section');orderPanel.id='noveltyOrdersPanel';orderPanel.innerHTML='<h3>الطلبات المسجلة</h3>';
+   o.items.forEach(order=>{const row=document.createElement('article');row.className='admin-product-row';const info=document.createElement('span');info.textContent=order.customer_name+' · '+order.phone+' · '+order.status+' · '+Number(order.total||0).toLocaleString('fr-DZ')+' دج';row.append(info);orderPanel.append(row);});
+   let prior=$('#noveltyOrdersPanel');if(prior)prior.replaceWith(orderPanel);else adminDrawer.append(orderPanel);
+  }catch(err){const status=$('#noveltyAdminStatus');if(status)status.textContent='خطأ في تحميل الإدارة: '+err.message;}
+ }
+ const originalOpen=$('#adminOpen').onclick;
+ $('#adminOpen').onclick=async()=>{if(originalOpen)originalOpen();await loadAdmin();};
+ const productForm=$('#productForm');
+ if(productForm)productForm.onsubmit=async e=>{
+  e.preventDefault();if(!sessionStorage.getItem(tokenKey)){toast('سجّل الدخول إلى الإدارة أولاً.');return;}
+  const f=new FormData(productForm),file=f.get('image');
+  if(file&&file.size){toast('رفع الصور المشتركة غير مفعّل بعد؛ لن نحفظها محلياً على جهاز واحد.');return;}
+  const payload={name_ar:String(f.get('title')||''),name_fr:String(f.get('title')||''),name_en:String(f.get('title')||''),description:String(f.get('description')||''),piece:f.get('piece'),kg:f.get('kg'),half_wholesale:f.get('half'),wholesale:f.get('wholesale'),active:true};
+  try{await api.request('/api/admin/products',{method:'POST',body:JSON.stringify(payload)});productForm.reset();await loadAdmin();toast('تم حفظ المنتج والأسعار على الخادم.');}catch(err){toast('تعذر حفظ المنتج: '+err.message);}
+ };
+ const save=$('#saveSettings');
+ if(save)save.onclick=async()=>{
+  if(!sessionStorage.getItem(tokenKey)){toast('سجّل الدخول إلى الإدارة أولاً.');return;}
+  try{await api.request('/api/admin/settings',{method:'PUT',body:JSON.stringify({whatsapp:$('#whatsappSetting').value,email:$('#emailSetting').value,delivery_fee:$('#deliverySetting').value})});toast('تم حفظ الإعدادات على الخادم.');}
+  catch(err){toast('تعذر حفظ الإعدادات: '+err.message);}
+ };
+ const mediaInput=$('#mediaUpload');
+ if(mediaInput){mediaInput.disabled=true;const note=document.createElement('p');note.className='form-note';note.textContent='رفع الصور والفيديوهات المشتركة متوقف مؤقتاً حتى اعتماد مساحة تخزين مجانية موثوقة. لن نعرض نجاحاً وهمياً ولن نخزن ملفات كبيرة داخل المتصفح.';mediaInput.parentElement.append(note);}
+ loadPublicProducts();
+ if(sessionStorage.getItem(tokenKey))loadAdmin();
+})();

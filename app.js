@@ -146,7 +146,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   }
  };
  window.NOVELTY_API=api;
- const fromRow=p=>({id:p.id,title:p.name_ar||p.name_fr||p.name_en||'NOVELTY',name_ar:p.name_ar,name_fr:p.name_fr,name_en:p.name_en,category:p.category||'traditional',description:p.description||'',piece:p.piece??p.price??'',kg:p.kg??'',half:p.half_wholesale??'',wholesale:p.wholesale??'',image:p.image_url||''});
+ const fromRow=p=>({id:p.id,title:(lang==='fr'?(p.name_fr||p.name_ar):lang==='en'?(p.name_en||p.name_ar):p.name_ar)||'NOVELTY',name_ar:p.name_ar,name_fr:p.name_fr,name_en:p.name_en,category:p.category||'traditional',description:p.description||'',piece:p.piece??p.price??'',kg:p.kg??'',half:p.half_wholesale??'',wholesale:p.wholesale??'',image:p.image_url||''});
  async function loadPublicProducts(){
   try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){console.warn('NOVELTY API products:',err.message);}
  }
@@ -187,7 +187,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   e.preventDefault();if(!sessionStorage.getItem(tokenKey)){toast('سجّل الدخول إلى الإدارة أولاً.');return;}
   const f=new FormData(productForm),file=f.get('image');
   if(file&&file.size){toast('رفع الصور المشتركة غير مفعّل بعد؛ لن نحفظها محلياً على جهاز واحد.');return;}
-  const payload={name_ar:String(f.get('title')||''),name_fr:String(f.get('title')||''),name_en:String(f.get('title')||''),description:String(f.get('description')||''),category:String(f.get('category')||'traditional'),image_url:String(f.get('image_url')||''),piece:f.get('piece'),kg:f.get('kg'),half_wholesale:f.get('half'),wholesale:f.get('wholesale'),active:true};
+  const payload={name_ar:String(f.get('title')||''),name_fr:String(f.get('title_fr')||''),name_en:String(f.get('title_en')||''),description:String(f.get('description')||''),category:String(f.get('category')||'traditional'),image_url:String(f.get('image_url')||''),piece:f.get('piece'),kg:f.get('kg'),half_wholesale:f.get('half'),wholesale:f.get('wholesale'),active:true};
   try{await api.request('/api/admin/products',{method:'POST',body:JSON.stringify(payload)});productForm.reset();await loadAdmin();toast('تم حفظ المنتج والأسعار على الخادم.');}catch(err){toast('تعذر حفظ المنتج: '+err.message);}
  };
  const save=$('#saveSettings');

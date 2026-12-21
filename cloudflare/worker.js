@@ -117,7 +117,7 @@ async function route(request, env, origin) {
   const priceStatements = (productId,x) => {
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>[k,Number(x[k])]);
     if (values.some(([,v])=>!Number.isFinite(v)||v<0)) throw new Error("Invalid price tier");
-    return values.map(([type,value])=>env.DB.prepare("INSERT INTO product_prices(id,product_id,variant_id,price_type,price,currency,is_active) VALUES(?,?,NULL,?,?,'DZD',1) ON CONFLICT(product_id,variant_id,price_type) DO UPDATE SET price=excluded.price,is_active=1,updated_at=CURRENT_TIMESTAMP").bind(id(),productId,type,value));
+    return values.map(([type,value])=>env.DB.prepare("INSERT INTO product_prices(id,product_id,variant_id,price_type,price,currency,is_active) VALUES(?,?,NULL,?,?,'DZD',1) ON CONFLICT(product_id,price_type) WHERE variant_id IS NULL DO UPDATE SET price=excluded.price,is_active=1,updated_at=CURRENT_TIMESTAMP").bind(id(),productId,type,value));
   };
 
   if (path === "/api/products" && request.method === "GET") {

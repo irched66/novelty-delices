@@ -160,26 +160,100 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  }
  async function loadAdmin(){
   if(!sessionStorage.getItem(tokenKey))return;
-  try{
-   const [p,o,r,m]=await Promise.all([api.request('/api/admin/products'),api.request('/api/admin/orders'),api.request('/api/admin/reviews'),api.request('/api/admin/media')]);
-   products=p.items.map(fromRow);renderProducts();renderAdmin();
-   const productHost=$('#adminProductList');productHost.innerHTML='';
-   p.items.forEach(item=>{const row=document.createElement('div');row.className='admin-product-row';const label=document.createElement('span');label.textContent=item.name_ar||item.name_fr||item.name_en||'Produit';const del=document.createElement('button');del.type='button';del.textContent='أرشفة';del.onclick=async()=>{if(!confirm('أرشفة هذا المنتج؟ سيختفي من المتجر ولن تُحذف بياناته.'))return;try{await api.request('/api/admin/products/'+encodeURIComponent(item.id),{method:'DELETE'});await loadAdmin();toast('تمت أرشفة المنتج.');}catch(err){toast('تعذر الأرشفة: '+err.message);}};row.append(label,del);productHost.append(row);});
-   const mediaHost=$('#adminMediaList');mediaHost.innerHTML='';
-   const mediaForm=document.createElement('form');mediaForm.style.cssText='display:grid;gap:8px;margin:10px 0';mediaForm.innerHTML='<label>رابط عام للصورة أو الفيديو<input name="url" type="url" placeholder="https://..." required></label><label>النوع<select name="type"><option value="image">صورة</option><option value="video">فيديو</option></select></label><button class="btn primary" type="submit">إضافة الرابط إلى المعرض</button><small>هذا يحفظ الرابط فقط؛ لا يرفع الملف من الهاتف.</small>';
-   mediaForm.onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(mediaForm);try{await api.request('/api/admin/media',{method:'POST',body:JSON.stringify({file_key:fd.get('url'),media_type:fd.get('type')})});mediaForm.reset();await loadAdmin();await loadPublicMedia();toast('تمت إضافة رابط الوسائط إلى المعرض.');}catch(err){toast('تعذر إضافة الوسائط: '+err.message);}};
+  const status=$('#noveltyAdminStatus');
+  const requests=await Promise.allSettled([
+   api.request('/api/admin/products'),
+   api.request('/api/admin/orders'),
+   api.request('/api/admin/reviews'),
+   api.request('/api/admin/media')
+  ]);
+  const [p,o,r,m]=requests.map(x=>x.status==='fulfilled'?x.value:null);
+  renderAdmin();
+
+  if(p){
+   products=p.items.map(fromRow);renderProducts();
+   const productHost=$('#adminProductList');
+   p.items.forEach(item=>{
+    const row=document.createElement('div');row.className='admin-product-row';
+    const label=document.createElement('span');label.textContent=item.name_ar||item.name_fr||item.name_en||'Produit';
+    const del=document.createElement('button');del.type='button';del.textContent='أرشفة';
+    del.onclick=async()=>{
+     if(!confirm('أرشفة هذا المنتج؟ سيختفي من المتجر ولن تُحذف بياناته.'))return;
+     try{await api.request('/api/admin/products/'+encodeURIComponent(item.id),{method:'DELETE'});await loadAdmin();toast('تمت أرشفة المنتج.');}
+     catch(err){toast('تعذر الأرشفة: '+err.message);}
+    };
+    row.append(label,del);productHost.append(row);
+   });
+  }
+
+  if(m){
+   const mediaHost=$('#adminMediaList');
+   const mediaForm=document.createElement('form');mediaForm.style.cssText='display:grid;gap:8px;margin:10px 0';
+   mediaForm.innerHTML='<label>رابط عام للصورة أو الفيديو<input name="url" type="url" placeholder="https://..." required></label><label>النوع<select name="type"><option value="image">صورة</option><option value="video">فيديو</option></select></label><button class="btn primary" type="submit">إضافة الرابط إلى المعرض</button><small>هذا يحفظ الرابط فقط؛ لا يرفع الملف من الهاتف.</small>';
+   mediaForm.onsubmit=async ev=>{
+    ev.preventDefault();const fd=new FormData(mediaForm);
+    try{await api.request('/api/admin/media',{method:'POST',body:JSON.stringify({file_key:fd.get('url'),media_type:fd.get('type')})});mediaForm.reset();await loadAdmin();await loadPublicMedia();toast('تمت إضافة رابط الوسائط إلى المعرض.');}
+    catch(err){toast('تعذر إضافة الوسائط: '+err.message);}
+   };
    mediaHost.append(mediaForm);
-   m.items.forEach(item=>{const row=document.createElement('div');row.className='admin-product-row';const label=document.createElement('span');label.textContent=item.media_type+' · '+item.file_key;const del=document.createElement('button');del.type='button';del.textContent='حذف';del.onclick=async()=>{if(!confirm('حذف رابط الوسائط من المعرض؟'))return;try{await api.request('/api/admin/media/'+encodeURIComponent(item.id),{method:'DELETE'});await loadAdmin();await loadPublicMedia();}catch(err){toast('تعذر الحذف: '+err.message);}};row.append(label,del);mediaHost.append(row);});
-   const status=$('#noveltyAdminStatus');if(status)status.textContent='متصل بالخادم · المنتجات: '+p.items.length+' · الطلبات: '+o.items.length+' · التقييمات: '+r.items.length+' · ملفات الوسائط: '+m.items.length;
-   const orderPanel=document.createElement('section');orderPanel.id='noveltyOrdersPanel';orderPanel.innerHTML='<h3>الطلبات المسجلة</h3>';
-   o.items.forEach(order=>{const row=document.createElement('article');row.className='admin-product-row';const info=document.createElement('span');info.textContent=order.customer_name+' · '+order.phone+' · '+order.status+' · '+Number(order.total||0).toLocaleString('fr-DZ')+' دج';const state=document.createElement('select');[['pending','قيد الانتظار'],['confirmed','مؤكد'],['preparing','قيد التحضير'],['completed','مكتمل'],['cancelled','ملغى']].forEach(([v,label])=>{const option=document.createElement('option');option.value=v;option.textContent=label;state.append(option)});state.value=order.status;state.onchange=async()=>{try{await api.request('/api/admin/orders/'+encodeURIComponent(order.id),{method:'PATCH',body:JSON.stringify({status:state.value})});toast('تم تحديث حالة الطلب.');}catch(err){toast('تعذر تحديث الطلب: '+err.message);state.value=order.status;}};row.append(info,state);orderPanel.append(row);});
-   let prior=$('#noveltyOrdersPanel');if(prior)prior.replaceWith(orderPanel);else adminDrawer.append(orderPanel);
+   m.items.forEach(item=>{
+    const row=document.createElement('div');row.className='admin-product-row';
+    const label=document.createElement('span');label.textContent=item.media_type+' · '+item.file_key;
+    const del=document.createElement('button');del.type='button';del.textContent='حذف';
+    del.onclick=async()=>{
+     if(!confirm('حذف رابط الوسائط من المعرض؟'))return;
+     try{await api.request('/api/admin/media/'+encodeURIComponent(item.id),{method:'DELETE'});await loadAdmin();await loadPublicMedia();}
+     catch(err){toast('تعذر الحذف: '+err.message);}
+    };
+    row.append(label,del);mediaHost.append(row);
+   });
+  }
+
+  if(o){
+   const orderPanel=document.createElement('section');orderPanel.id='noveltyOrdersPanel';
+   orderPanel.innerHTML='<h3>الطلبات المسجلة</h3>';
+   o.items.forEach(order=>{
+    const row=document.createElement('article');row.className='admin-product-row';
+    const info=document.createElement('div');
+    info.textContent=(order.customer_name||'')+' · '+(order.phone||'')+' · '+(order.status||'')+' · '+Number(order.total||0).toLocaleString('fr-DZ')+' دج';
+    let orderItems=[];
+    try{orderItems=JSON.parse(order.items_json||'[]');}catch{}
+    const details=document.createElement('small');
+    details.textContent=orderItems.map(item=>(item.title||item.product_name||'طلب خاص')+' × '+Number(item.quantity||1)+' — '+Number(item.line_total??(Number(item.unit_price||item.price||0)*Number(item.quantity||1))).toLocaleString('fr-DZ')+' دج'+(item.notes?' · '+item.notes:'')).join(' | ')||'لا توجد تفاصيل أصناف محفوظة لهذا الطلب.';
+    const state=document.createElement('select');
+    [['pending','قيد الانتظار'],['confirmed','مؤكد'],['preparing','قيد التحضير'],['completed','مكتمل'],['cancelled','ملغى']].forEach(([v,label])=>{const option=document.createElement('option');option.value=v;option.textContent=label;state.append(option)});
+    state.value=order.status;
+    state.onchange=async()=>{
+     try{await api.request('/api/admin/orders/'+encodeURIComponent(order.id),{method:'PATCH',body:JSON.stringify({status:state.value})});toast('تم تحديث حالة الطلب.');}
+     catch(err){toast('تعذر تحديث الطلب: '+err.message);state.value=order.status;}
+    };
+    row.append(info,details,state);orderPanel.append(row);
+   });
+   const prior=$('#noveltyOrdersPanel');if(prior)prior.replaceWith(orderPanel);else adminDrawer.append(orderPanel);
+  }
+
+  if(r){
    const reviewPanel=document.createElement('section');reviewPanel.id='noveltyReviewsPanel';reviewPanel.innerHTML='<h3>تقييمات الزبائن</h3>';
-   r.items.forEach(review=>{const row=document.createElement('article');row.className='admin-product-row';const label=document.createElement('span');label.textContent=review.customer_name+' · '+review.rating+'/5 · '+review.comment;row.append(label);if(review.status==='pending'){[['approved','قبول'],['rejected','رفض']].forEach(([state,labelText])=>{const btn=document.createElement('button');btn.type='button';btn.textContent=labelText;btn.onclick=async()=>{try{await api.request('/api/admin/reviews/'+encodeURIComponent(review.id),{method:'PATCH',body:JSON.stringify({status:state})});await loadAdmin();}catch(err){toast('تعذر تحديث التقييم: '+err.message);}};row.append(btn);});}reviewPanel.append(row);});
-   prior=$('#noveltyReviewsPanel');if(prior)prior.replaceWith(reviewPanel);else adminDrawer.append(reviewPanel);
-  }catch(err){const status=$('#noveltyAdminStatus');if(status)status.textContent='خطأ في تحميل الإدارة: '+err.message;}
- }
- const originalOpen=$('#adminOpen').onclick;
+   r.items.forEach(review=>{
+    const row=document.createElement('article');row.className='admin-product-row';
+    const label=document.createElement('span');label.textContent=review.customer_name+' · '+review.rating+'/5 · '+review.comment;row.append(label);
+    if(review.status==='pending'){
+     [['approved','قبول'],['rejected','رفض']].forEach(([state,labelText])=>{
+      const btn=document.createElement('button');btn.type='button';btn.textContent=labelText;
+      btn.onclick=async()=>{try{await api.request('/api/admin/reviews/'+encodeURIComponent(review.id),{method:'PATCH',body:JSON.stringify({status:state})});await loadAdmin();}catch(err){toast('تعذر تحديث التقييم: '+err.message);}};
+      row.append(btn);
+     });
+    }
+    reviewPanel.append(row);
+   });
+   const prior=$('#noveltyReviewsPanel');if(prior)prior.replaceWith(reviewPanel);else adminDrawer.append(reviewPanel);
+  }
+
+  const labels=['المنتجات','الطلبات','التقييمات','الوسائط'];
+  const counts=[p?.items.length,o?.items.length,r?.items.length,m?.items.length];
+  const errors=requests.map((x,i)=>x.status==='rejected'?labels[i]+': '+x.reason.message:null).filter(Boolean);
+  if(status)status.textContent='اتصال الإدارة: '+counts.map((n,i)=>n===undefined?labels[i]+': تعذر التحميل':labels[i]+': '+n).join(' · ')+(errors.length?' — '+errors.join('؛'):' · جميع الأقسام المتاحة حُمّلت.');
+ } const originalOpen=$('#adminOpen').onclick;
  $('#adminOpen').onclick=async()=>{if(originalOpen)originalOpen();await loadAdmin();};
  const productForm=$('#productForm');
  if(productForm)productForm.onsubmit=async e=>{

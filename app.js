@@ -158,6 +158,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   $('#noveltyAdminBootstrap').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;try{await api.request('/api/auth/bootstrap',{method:'POST',body:JSON.stringify({secret:f.get('secret'),email:f.get('email'),password:f.get('password')})});$('#noveltyAdminStatus').textContent='تم إنشاء المشرف الأول. أغلق قسم الإعداد ثم سجّل الدخول.';e.target.reset();}catch(err){$('#noveltyAdminStatus').textContent='تعذر الإعداد: '+err.message;}finally{b.disabled=false;}};
   $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);$('#noveltyAdminStatus').textContent='تم تسجيل الخروج.';};
  }
+ let editingProductId=null, cancelEditButton=null;
  async function loadAdmin(){
   if(!sessionStorage.getItem(tokenKey))return;
   const status=$('#noveltyAdminStatus');
@@ -176,13 +177,31 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
    p.items.forEach(item=>{
     const row=document.createElement('div');row.className='admin-product-row';
     const label=document.createElement('span');label.textContent=item.name_ar||item.name_fr||item.name_en||'Produit';
+    const edit=document.createElement('button');edit.type='button';edit.textContent='تعديل';
+    edit.onclick=()=>{
+     const form=$('#productForm');if(!form)return;
+     editingProductId=item.id;
+     form.elements.title.value=item.name_ar||'';
+     form.elements.title_fr.value=item.name_fr||'';
+     form.elements.title_en.value=item.name_en||'';
+     form.elements.category.value=item.category||'traditional';
+     form.elements.description.value=item.description||'';
+     form.elements.piece.value=item.piece??item.price??'';
+     form.elements.kg.value=item.kg??'';
+     form.elements.half.value=item.half_wholesale??'';
+     form.elements.wholesale.value=item.wholesale??'';
+     form.elements.image_url.value=item.image_url||'';
+     const submit=form.querySelector('[type="submit"]');if(submit)submit.textContent='حفظ تعديلات المنتج';
+     if(cancelEditButton)cancelEditButton.hidden=false;
+     form.scrollIntoView({behavior:'smooth',block:'center'});
+    };
     const del=document.createElement('button');del.type='button';del.textContent='أرشفة';
     del.onclick=async()=>{
      if(!confirm('أرشفة هذا المنتج؟ سيختفي من المتجر ولن تُحذف بياناته.'))return;
      try{await api.request('/api/admin/products/'+encodeURIComponent(item.id),{method:'DELETE'});await loadAdmin();toast('تمت أرشفة المنتج.');}
      catch(err){toast('تعذر الأرشفة: '+err.message);}
     };
-    row.append(label,del);productHost.append(row);
+    row.append(label,edit,del);productHost.append(row);
    });
   }
 
@@ -256,12 +275,23 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  } const originalOpen=$('#adminOpen').onclick;
  $('#adminOpen').onclick=async()=>{if(originalOpen)originalOpen();await loadAdmin();};
  const productForm=$('#productForm');
+ if(productForm){
+  cancelEditButton=document.createElement('button');cancelEditButton.type='button';cancelEditButton.textContent='إلغاء التعديل';cancelEditButton.hidden=true;cancelEditButton.className='btn ghost';
+  productForm.append(cancelEditButton);
+  cancelEditButton.onclick=()=>{editingProductId=null;productForm.reset();cancelEditButton.hidden=true;const submit=productForm.querySelector('[type="submit"]');if(submit)submit.textContent='إضافة المنتج';};
+ }
  if(productForm)productForm.onsubmit=async e=>{
   e.preventDefault();if(!sessionStorage.getItem(tokenKey)){toast('سجّل الدخول إلى الإدارة أولاً.');return;}
   const f=new FormData(productForm),file=f.get('image');
   if(file&&file.size){toast('رفع الصور المشتركة غير مفعّل بعد؛ لن نحفظها محلياً على جهاز واحد.');return;}
   const payload={name_ar:String(f.get('title')||''),name_fr:String(f.get('title_fr')||''),name_en:String(f.get('title_en')||''),description:String(f.get('description')||''),category:String(f.get('category')||'traditional'),image_url:String(f.get('image_url')||''),piece:f.get('piece'),kg:f.get('kg'),half_wholesale:f.get('half'),wholesale:f.get('wholesale'),active:true};
-  try{await api.request('/api/admin/products',{method:'POST',body:JSON.stringify(payload)});productForm.reset();await loadAdmin();toast('تم حفظ المنتج والأسعار على الخادم.');}catch(err){toast('تعذر حفظ المنتج: '+err.message);}
+  try{
+   const path=editingProductId?'/api/admin/products/'+encodeURIComponent(editingProductId):'/api/admin/products';
+   await api.request(path,{method:editingProductId?'PUT':'POST',body:JSON.stringify(payload)});
+   editingProductId=null;productForm.reset();if(cancelEditButton)cancelEditButton.hidden=true;
+   const submit=productForm.querySelector('[type="submit"]');if(submit)submit.textContent='إضافة المنتج';
+   await loadAdmin();toast('تم حفظ المنتج والأسعار على الخادم.');
+  }catch(err){toast('تعذر حفظ المنتج: '+err.message);}
  };
  const save=$('#saveSettings');
  if(save)save.onclick=async()=>{

@@ -132,7 +132,7 @@ async function route(request, env, origin) {
     const x=await body(request); if (!x) return fail("Invalid product",400,origin);
     const name=clean(x.name_ar,180), values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
     if (!name||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Arabic name and at least one valid price are required",400,origin);
-    const productId=id(), basePrice=Number(x.piece??x.price??values[0]);
+    const productId=id(), basePrice=Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0]));
     await env.DB.batch([
       env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),basePrice,clean(x.image_url,2000)||null,x.active===false?0:1),
       ...priceStatements(productId,x)
@@ -145,7 +145,7 @@ async function route(request, env, origin) {
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
     if (!clean(x.name_ar,180)||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Invalid product fields",400,origin);
     await env.DB.batch([
-      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),Number(x.piece??x.price??values[0]),clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]),
+      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]),
       env.DB.prepare("DELETE FROM product_prices WHERE product_id=?").bind(productMatch[1]),
       ...priceStatements(productMatch[1],x)
     ]);

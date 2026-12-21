@@ -150,6 +150,9 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  async function loadPublicProducts(){
   try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){console.warn('NOVELTY API products:',err.message);}
  }
+ async function loadPublicMedia(){
+  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.file_key}));renderMedia();}catch(err){console.warn('NOVELTY API media:',err.message);}
+ }
  const adminDrawer=$('.admin-drawer');
  if(adminDrawer){
   const auth=document.createElement('div');auth.id='noveltyAdminAuth';auth.style.cssText='padding:14px;margin:12px 0;border:1px solid #d8c6b3;border-radius:12px;display:grid;gap:8px';
@@ -166,6 +169,11 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
    products=p.items.map(fromRow);renderProducts();renderAdmin();
    const productHost=$('#adminProductList');productHost.innerHTML='';
    p.items.forEach(item=>{const row=document.createElement('div');row.className='admin-product-row';const label=document.createElement('span');label.textContent=item.name_ar||item.name_fr||item.name_en||'Produit';const del=document.createElement('button');del.type='button';del.textContent='أرشفة';del.onclick=async()=>{if(!confirm('أرشفة هذا المنتج؟ سيختفي من المتجر ولن تُحذف بياناته.'))return;try{await api.request('/api/admin/products/'+encodeURIComponent(item.id),{method:'DELETE'});await loadAdmin();toast('تمت أرشفة المنتج.');}catch(err){toast('تعذر الأرشفة: '+err.message);}};row.append(label,del);productHost.append(row);});
+   const mediaHost=$('#adminMediaList');mediaHost.innerHTML='';
+   const mediaForm=document.createElement('form');mediaForm.style.cssText='display:grid;gap:8px;margin:10px 0';mediaForm.innerHTML='<label>رابط عام للصورة أو الفيديو<input name="url" type="url" placeholder="https://..." required></label><label>النوع<select name="type"><option value="image">صورة</option><option value="video">فيديو</option></select></label><button class="btn primary" type="submit">إضافة الرابط إلى المعرض</button><small>هذا يحفظ الرابط فقط؛ لا يرفع الملف من الهاتف.</small>';
+   mediaForm.onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(mediaForm);try{await api.request('/api/admin/media',{method:'POST',body:JSON.stringify({file_key:fd.get('url'),media_type:fd.get('type')})});mediaForm.reset();await loadAdmin();await loadPublicMedia();toast('تمت إضافة رابط الوسائط إلى المعرض.');}catch(err){toast('تعذر إضافة الوسائط: '+err.message);}};
+   mediaHost.append(mediaForm);
+   m.items.forEach(item=>{const row=document.createElement('div');row.className='admin-product-row';const label=document.createElement('span');label.textContent=item.media_type+' · '+item.file_key;const del=document.createElement('button');del.type='button';del.textContent='حذف';del.onclick=async()=>{if(!confirm('حذف رابط الوسائط من المعرض؟'))return;try{await api.request('/api/admin/media/'+encodeURIComponent(item.id),{method:'DELETE'});await loadAdmin();await loadPublicMedia();}catch(err){toast('تعذر الحذف: '+err.message);}};row.append(label,del);mediaHost.append(row);});
    const status=$('#noveltyAdminStatus');if(status)status.textContent='متصل بالخادم · المنتجات: '+p.items.length+' · الطلبات: '+o.items.length+' · التقييمات: '+r.items.length+' · ملفات الوسائط: '+m.items.length;
    const orderPanel=document.createElement('section');orderPanel.id='noveltyOrdersPanel';orderPanel.innerHTML='<h3>الطلبات المسجلة</h3>';
    o.items.forEach(order=>{const row=document.createElement('article');row.className='admin-product-row';const info=document.createElement('span');info.textContent=order.customer_name+' · '+order.phone+' · '+order.status+' · '+Number(order.total||0).toLocaleString('fr-DZ')+' دج';row.append(info);orderPanel.append(row);});
@@ -190,7 +198,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  };
  const mediaInput=$('#mediaUpload');
  if(mediaInput){mediaInput.disabled=true;const note=document.createElement('p');note.className='form-note';note.textContent='رفع الصور والفيديوهات المشتركة متوقف مؤقتاً حتى اعتماد مساحة تخزين مجانية موثوقة. لن نعرض نجاحاً وهمياً ولن نخزن ملفات كبيرة داخل المتصفح.';mediaInput.parentElement.append(note);}
- loadPublicProducts();
+ loadPublicProducts();loadPublicMedia();
  api.request('/api/settings').then(data=>{settings={...settings,...data.settings};if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery_fee!==undefined)$('#deliverySetting').value=settings.delivery_fee;}).catch(err=>console.warn('NOVELTY settings:',err.message));
  if(sessionStorage.getItem(tokenKey))loadAdmin();
 })();

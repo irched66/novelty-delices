@@ -33,9 +33,17 @@ Branch: `fix/backend-integration-2026-12-21`
 - Two additive D1 migrations create pricing/variant/order-line tables and the product category column.
 - A GitHub Actions workflow was added for JavaScript syntax checks and migration smoke tests.
 
+## Additional integration work on the isolated branch
+
+- Added trilingual PWA installation control, manifest scope/icons, and service-worker cache entry for the install helper.
+- Added Algeria-local clock and public visitor/install counters. Analytics uses separate new tables so the legacy `site_visits_daily(day,total)` and `site_downloads(id)` schema is not changed.
+- Added product editing in the shared admin panel through the authenticated `PUT /api/admin/products/:id` route; archive remains a soft deactivation.
+- Added a regression test asserting that legacy analytics tables remain unchanged while the new analytics tables accept events.
+
 ## Known limitations / not yet verified
 
 - Direct upload of binary images/videos from a phone is not enabled. The current shared media feature stores public HTTPS URLs only. No paid R2 dependency was introduced.
+- The latest product-edit and analytics changes still require a confirmed passing GitHub Actions run.
 - Product image display supports public image URLs; upload from device is disabled rather than falsely claiming shared upload.
 - SQL migration smoke tests were exercised locally against SQLite tables shaped from the inspected D1 schema. The live Cloudflare D1 database and live Worker have not yet been migrated or tested.
 - GitHub Actions run status has not yet been confirmed for the latest branch commit.

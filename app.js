@@ -114,7 +114,7 @@ $('#orderForm').onsubmit=async e=>{
   const result=await window.NOVELTY_API.request('/api/orders',{method:'POST',body:JSON.stringify({
    customer_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim(),
    address:[String(f.get('daira')||''),String(f.get('commune')||''),String(f.get('postalCode')||'')].filter(Boolean).join(' · '),
-   wilaya:wilayaOption?.textContent||'',commune:communeOption?.textContent||'',
+   wilaya:wilayaOption?.textContent||'',commune:communeOption?.textContent||'',district:dairaOption?.textContent||'',postal_code:String(f.get('postalCode')||''),
    items:cart.length?cart.map(x=>({product_id:x.product_id||null,title:x.title,price:x.price,price_key:x.price_key||'custom',quantity:x.quantity||1})):
     [{title:String(f.get('details')||'Demande personnalisée'),price:0,price_key:'custom',quantity:1}],
    total:cart.reduce((sum,x)=>sum+Number(x.price||0)*Number(x.quantity||1),0)
@@ -187,7 +187,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   e.preventDefault();if(!sessionStorage.getItem(tokenKey)){toast('سجّل الدخول إلى الإدارة أولاً.');return;}
   const f=new FormData(productForm),file=f.get('image');
   if(file&&file.size){toast('رفع الصور المشتركة غير مفعّل بعد؛ لن نحفظها محلياً على جهاز واحد.');return;}
-  const payload={name_ar:String(f.get('title')||''),name_fr:String(f.get('title')||''),name_en:String(f.get('title')||''),description:String(f.get('description')||''),image_url:String(f.get('image_url')||''),piece:f.get('piece'),kg:f.get('kg'),half_wholesale:f.get('half'),wholesale:f.get('wholesale'),active:true};
+  const payload={name_ar:String(f.get('title')||''),name_fr:String(f.get('title')||''),name_en:String(f.get('title')||''),description:String(f.get('description')||''),category:String(f.get('category')||'traditional'),image_url:String(f.get('image_url')||''),piece:f.get('piece'),kg:f.get('kg'),half_wholesale:f.get('half'),wholesale:f.get('wholesale'),active:true};
   try{await api.request('/api/admin/products',{method:'POST',body:JSON.stringify(payload)});productForm.reset();await loadAdmin();toast('تم حفظ المنتج والأسعار على الخادم.');}catch(err){toast('تعذر حفظ المنتج: '+err.message);}
  };
  const save=$('#saveSettings');

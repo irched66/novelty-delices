@@ -155,7 +155,7 @@ async function route(request, env, origin) {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
     const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
     const district=clean(x.district,120), commune=clean(x.commune,120), postal=clean(x.postal_code,5);
-    if (!name || !phone || !JSON.parse(items).length || !district || !commune || !/^\\d{5}$/.test(postal))
+    if (!name || !phone || !JSON.parse(items).length || !district || !commune || !/^\d{5}$/.test(postal))
       return fail("Name, phone, district, commune, five-digit postal code and order items are required",400,origin);
     const orderId=id();
     await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,district,commune,postal_code,items_json,total,status) VALUES(?,?,?,?,?,?,?,?,?,?, 'pending')")

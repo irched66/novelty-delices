@@ -1,9 +1,6 @@
 name: Deploy NOVELTY DÉLICES Worker
 
 on:
-  push:
-    branches:
-      - fix/backend-integration-2026-12-21
   workflow_dispatch:
     inputs:
       confirm_production:
@@ -39,7 +36,7 @@ jobs:
 
   deploy:
     needs: preflight
-    if: ${{ github.event_name == 'push' || inputs.confirm_production == 'yes' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes' }}
     runs-on: ubuntu-latest
     defaults:
       run:

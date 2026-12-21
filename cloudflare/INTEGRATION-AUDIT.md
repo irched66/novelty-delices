@@ -10,6 +10,14 @@ Branch: `fix/backend-integration-2026-12-21`
 - Inspected original schema contains `products`, `orders`, `admins`, `auth_attempts`, `media`, `reviews`, `settings`, `site_downloads`, `site_visits_daily`, and `_cf_KV`. Original `products` had one `price` field and no `category`; original `orders` already had `district` and `postal_code`.
 - Last recorded row-count inspection showed 0 admins, products, media, orders, reviews and settings. Recheck counts after deployment; do not assume they remain zero.
 
+## Additional regression fixes validated on 2026-12-21
+
+- Fixed the product admin ID route matcher so UUIDs containing digits and hyphens are accepted by PUT/archive requests.
+- Removed localStorage-backed product and media catalogs from the storefront runtime; the public catalog and gallery now use the shared API only, while the cart remains local until checkout.
+- Preserved the built-in Constantine photo/editorial gallery when the shared media list is empty or unavailable.
+- Included the customer's order details in each saved order item note so the request text is not lost when a cart is submitted.
+- JavaScript syntax, service-worker syntax, PWA manifest parsing, UUID route matching and the GitHub Actions D1 migration smoke test passed on the latest branch commit.
+
 ## Implemented on this isolated branch
 
 - Public product catalog reads shared products and four price tiers from the Worker API.

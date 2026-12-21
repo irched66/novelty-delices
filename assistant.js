@@ -25,6 +25,9 @@ async function greet(){step='product';say(tr().loading);try{await loadCatalog();
 function askProduct(value){if(!catalog.length){say(catalogFailed?tr().unavailable:tr().empty);return}selected=catalog.find(p=>p.id===value)||catalog.find(p=>[p.name_ar,p.name_fr,p.name_en].some(n=>String(n||'').toLocaleLowerCase().includes(String(value).toLocaleLowerCase())||String(value).toLocaleLowerCase().includes(String(n||'').toLocaleLowerCase())));if(!selected){say(tr().notfound);buttons(catalog.slice(0,8).map(p=>({label:nameOf(p),value:p.id})));return}const options=tiers(selected);if(!options.length){say(tr().noPrice);return}step='tier';say(nameOf(selected)+' — '+tr().unit);buttons(options.map(x=>({label:x[1]+' · '+money(Number(x[2])),value:x[0]})))}
 function isGreeting(value){const s=String(value||'').trim().toLocaleLowerCase().replace(/[!؟?.,،؛]+$/g,'').trim();return /^(السلام عليكم|وعليكم السلام|سلام|صباح الخير|مساء الخير|مرحبا|مرحباً|اهلا|أهلا|أهلاً وسهلاً|أهلا وسهلا|bonjour|bonsoir|salut|hello|hi|good morning|good evening)$/iu.test(s)}
 function handle(v){const s=String(v||'').trim();if(!s)return;
+if(contactIntent(s)){showShopAddress();return}
+if(callIntent(s)){askToCall();return}
+if(s==='cancel-contact'){say('على الرحب والسعة 🌸 أنا هنا متى احتجتم.');return}
 if(isGreeting(s)){say(tr().hello);if(catalogFailed)say(tr().unavailable);else if(!catalog.length)say(tr().empty);if(catalog.length)buttons(catalog.slice(0,8).map(p=>({label:nameOf(p),value:p.id})));return}
 if(step==='product'){askProduct(s);return}
 if(step==='tier'){tier=s;const row=tiers(selected).find(x=>x[0]===tier);if(!row){say(tr().noPrice);return}step='quantity';say(tr().quantity);return}

@@ -258,8 +258,9 @@ async function route(request, env, origin) {
   }
   if (path === "/api/admin/media" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid media metadata",400,origin);
-    const key=clean(x.file_key,500), type=clean(x.media_type,30);
-    if (!key||!["image","video"].includes(type)) return fail("file_key and media_type image/video are required",400,origin);
+    const key=clean(x.file_key,2000), type=clean(x.media_type,30);
+    let parsedUrl; try { parsedUrl=new URL(key); } catch { return fail("A valid public media URL is required",400,origin); }
+    if (!["http:","https:"].includes(parsedUrl.protocol)||!["image","video"].includes(type)) return fail("A public HTTP(S) URL and media_type image/video are required",400,origin);
     const mediaId=id();
     await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,type).run();
     return response({ok:true,id:mediaId},201,origin);

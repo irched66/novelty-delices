@@ -91,7 +91,7 @@ $('#orderForm').onsubmit=e=>{
  e.preventDefault();
  const form=e.target, f=new FormData(form), submit=form.querySelector('[type="submit"]');
  const wilayaOption=$('#wilayaSelect').selectedOptions[0], dairaOption=$('#dairaSelect').selectedOptions[0], communeOption=$('#communeSelect').selectedOptions[0];
- const cartText=cart.map(x=>x.title+(Number(x.price)?' ('+x.price+' دج)':'')).join('، ');
+ const cartText=cart.map(x=>x.title+' — '+(x.priceType||'السعر عند الاستفسار')+(Number(x.price)>0?' ('+Number(x.price).toLocaleString('fr-DZ')+' دج)':'')).join('، ');
  const lines=[
   'طلب استفسار — NOVELTY DÉLICES',
   'الاسم: '+String(f.get('name')||'').trim(),

@@ -104,12 +104,8 @@ $('#orderForm').onsubmit=async e=>{
   'التفاصيل: '+String(f.get('details')||''),
   cartText?'المنتجات المختارة: '+cartText:''
  ].filter(Boolean);
- if(!settings.whatsapp){
-  toast('رقم واتساب غير مضبوط. افتح إعدادات الموقع وأضف الرقم الدولي.');
-  return;
- }
- if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Ouverture de WhatsApp…':lang==='en'?'Opening WhatsApp…':'جارٍ فتح واتساب…'}
- const url='https://wa.me/'+String(settings.whatsapp).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(lines.join('\n'));
+ if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Enregistrement…':lang==='en'?'Saving request…':'جارٍ تسجيل الطلب…'}
+ const url=settings.whatsapp?'https://wa.me/'+String(settings.whatsapp).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(lines.join('\n')):'';
  try {
   const result=await window.NOVELTY_API.request('/api/orders',{method:'POST',body:JSON.stringify({
    customer_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim(),
@@ -122,8 +118,8 @@ $('#orderForm').onsubmit=async e=>{
   toast(lang==='fr'?'Demande enregistrée avec succès.':lang==='en'?'Your request was saved successfully.':'تم تسجيل طلبكم بنجاح في قاعدة البيانات.');
   cart=[];persist();renderCart();form.reset();
  } catch(err) {
-  toast(lang==='fr'?'Enregistrement impossible. WhatsApp va s’ouvrir.':lang==='en'?'Could not save. Opening WhatsApp instead.':'تعذر حفظ الطلب الآن. سيتم فتح واتساب كبديل.');
-  window.location.href=url;
+  if(url){toast(lang==='fr'?'Enregistrement impossible. WhatsApp va s’ouvrir.':lang==='en'?'Could not save. Opening WhatsApp instead.':'تعذر حفظ الطلب الآن. سيتم فتح واتساب كبديل.');window.location.href=url;}
+  else toast(lang==='fr'?'Échec de l’enregistrement. Contactez-nous par téléphone.':lang==='en'?'Could not save. Please contact us by phone.':'تعذر تسجيل الطلب. يرجى التواصل هاتفياً.');
  }
  if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}
 };

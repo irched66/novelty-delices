@@ -11,13 +11,7 @@
   "icons": [
     {
       "src": "/Screenshot_20261221-134833.jpg",
-      "sizes": "192x192",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "/Screenshot_20261221-134833.jpg",
-      "sizes": "512x512",
+      "sizes": "720x720",
       "type": "image/jpeg",
       "purpose": "any"
     }

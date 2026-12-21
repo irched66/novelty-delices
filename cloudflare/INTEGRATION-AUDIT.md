@@ -2,32 +2,46 @@
 
 Branch: `fix/backend-integration-2026-12-21`
 
-## Confirmed from the repository (not a live D1 inspection)
+## Production context verified from repository and prior D1 inspection
 
-- The production front end is a static Render site at `https://novelty-delices.onrender.com`.
-- The Worker source is `cloudflare/worker.js`; its CORS allow-list matches that exact site origin.
-- The Worker exposes health, one-time bootstrap, login, products, orders, reviews, settings, and media-metadata routes.
-- The current front end in `app.js` reads/writes products, cart, media, and settings only through `localStorage`.
-- The current admin drawer in `index.html` has no authentication form. Its own warning says administration is device-local.
-- The front end has four price fields (piece, kg, half-wholesale, wholesale); the current Worker product routes accept only one `price`.
-- The Worker order route stores an `items_json` snapshot in `orders`; it does not write rows to `order_items`.
-- The Worker media routes store metadata only. They do not upload binary files. Existing image/video assets in the repository must be preserved.
-- `cloudflare/wrangler.toml` identifies D1 database name `novelty-delices` and a database ID. This must be matched against the actual Cloudflare binding before deployment.
+- Public storefront: `https://novelty-delices.onrender.com`.
+- Worker: `cloudflare/worker.js`; CORS allow-list matches the exact storefront origin.
+- D1: `novelty-delices`, ID `05f6ea8d-6b22-425d-85f1-66dd201ba609`, binding `DB`.
+- Inspected original schema contains `products`, `orders`, `admins`, `auth_attempts`, `media`, `reviews`, `settings`, `site_downloads`, `site_visits_daily`, and `_cf_KV`. Original `products` had one `price` field and no `category`; original `orders` already had `district` and `postal_code`.
+- Last recorded row-count inspection showed 0 admins, products, media, orders, reviews and settings. Recheck counts after deployment; do not assume they remain zero.
 
-## Safety gates before implementation
+## Implemented on this isolated branch
 
-1. Run `diagnose-schema.sql` in the intended Cloudflare D1 database and save the output.
-2. Compare actual tables and columns against every SQL statement in `worker.js`. Do not infer the live schema from this repository.
-3. Confirm the Worker deployment is bound to the intended D1 database and has `BOOTSTRAP_SECRET` and `SESSION_SECRET` configured. Never put either secret in GitHub or chat.
-4. Implement a backward-compatible migration for the four price tiers and normalized order items only after the schema output is reviewed. Preserve existing rows.
-5. Add a real admin login UI and API-backed CRUD. Migrate any existing local-only data only if the owner explicitly exports/imports it; do not silently discard browser data.
-6. Keep image/video uploads disabled until an actually available free storage target and upload flow are confirmed. Do not store file bytes in D1.
-7. Run syntax checks and API tests against a staging Worker/D1 first. Only then deploy and verify the public Render site.
+- Public product catalog reads shared products and four price tiers from the Worker API.
+- Product create/archive operations are authenticated; archive is a soft deactivation, not a destructive delete.
+- Product categories and Arabic/French/English product names are supported.
+- Four DZD price tiers: piece, kilogram, half-wholesale and wholesale.
+- Checkout persists order headers plus normalized `order_items`; district and postal code are stored.
+- The Worker recalculates each catalog line from the database price. It does not trust client-supplied prices or totals.
+- Existing one-price products retain a legacy piece-price checkout fallback.
+- Admin login and one-time first-admin setup UI use the existing Worker auth endpoints. Tokens stay in session storage.
+- Admin can inspect orders, update order statuses, moderate reviews, save shared settings, and add/remove public HTTPS media URLs.
+- Public gallery can read shared media URLs.
+- Two additive D1 migrations create pricing/variant/order-line tables and the product category column.
+- A GitHub Actions workflow was added for JavaScript syntax checks and migration smoke tests.
 
-## Immediate finding
+## Known limitations / not yet verified
 
-Do not initialize the first admin yet. The current front end cannot sign in to the Worker, and the four-tier pricing contract is not implemented end-to-end. Creating the account before these are fixed would leave the admin without a usable dashboard.
+- Direct upload of binary images/videos from a phone is not enabled. The current shared media feature stores public HTTPS URLs only. No paid R2 dependency was introduced.
+- Product image display supports public image URLs; upload from device is disabled rather than falsely claiming shared upload.
+- SQL migration smoke tests were exercised locally against SQLite tables shaped from the inspected D1 schema. The live Cloudflare D1 database and live Worker have not yet been migrated or tested.
+- GitHub Actions run status has not yet been confirmed for the latest branch commit.
+- Production Render and Cloudflare Worker deployments have not been changed.
+
+## Safe rollout sequence
+
+1. Confirm the Cloudflare Worker still uses D1 `novelty-delices` (ID above) with binding `DB`.
+2. Apply migrations from `cloudflare/` using `npx wrangler d1 migrations apply novelty-delices --remote`.
+3. Deploy the Worker with the existing `BOOTSTRAP_SECRET` and `SESSION_SECRET` secrets. Never put secrets in GitHub or chat.
+4. Check `/api/health` and the public API routes. Only then use the first-admin setup form once.
+5. Publish the frontend after API checks pass, then verify a product with each price tier, checkout, order status, review moderation, settings and shared media URLs on mobile and desktop.
+6. Keep binary uploads disabled until a genuinely free and reliable file-storage path is available.
 
 ## Read-only diagnostic
 
-See `cloudflare/diagnose-schema.sql`. It only reads SQLite metadata and does not create, alter, or delete anything.
+See `cloudflare/diagnose-schema.sql`. It reads SQLite metadata only; it does not modify data or schema.

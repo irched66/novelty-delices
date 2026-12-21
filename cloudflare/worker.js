@@ -121,7 +121,7 @@ async function route(request, env, origin) {
   };
 
   if (path === "/api/products" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
+    const rows=await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,category,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
     return response({items:await attachPrices(rows.results)},200,origin);
   }
   if (path === "/api/admin/products" && request.method === "GET") {
@@ -134,7 +134,7 @@ async function route(request, env, origin) {
     if (!name||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Arabic name and at least one valid price are required",400,origin);
     const productId=id(), basePrice=Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0]));
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),basePrice,clean(x.image_url,2000)||null,x.active===false?0:1),
+      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",basePrice,clean(x.image_url,2000)||null,x.active===false?0:1),
       ...priceStatements(productId,x)
     ]);
     return response({ok:true,id:productId},201,origin);
@@ -145,7 +145,7 @@ async function route(request, env, origin) {
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
     if (!clean(x.name_ar,180)||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Invalid product fields",400,origin);
     await env.DB.batch([
-      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]),
+      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]),
       env.DB.prepare("DELETE FROM product_prices WHERE product_id=?").bind(productMatch[1]),
       ...priceStatements(productMatch[1],x)
     ]);
@@ -191,8 +191,8 @@ async function route(request, env, origin) {
         .bind(id(),orderId,productId,clean(item.title||item.product_name,180)||"Custom request",type,qty,unitPrice,lineTotal,clean(item.notes,500)));
     }
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
-        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,calculatedTotal),
+      env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status,district,postal_code) VALUES(?,?,?,?,?,?,?,?, 'pending',?,?)")
+        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,calculatedTotal,clean(x.district,120),clean(x.postal_code,12)),
       ...itemStatements
     ]);
     return response({ok:true,id:orderId,status:"pending",itemCount:itemStatements.length},201,origin);

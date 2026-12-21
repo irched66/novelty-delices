@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS product_prices (
 
 CREATE INDEX IF NOT EXISTS idx_product_prices_product
   ON product_prices(product_id, is_active);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_product_prices_product_type_no_variant
+  ON product_prices(product_id, price_type) WHERE variant_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_product_prices_variant_type
+  ON product_prices(variant_id, price_type) WHERE variant_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS order_items (
   id TEXT PRIMARY KEY,

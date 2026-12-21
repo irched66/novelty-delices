@@ -175,8 +175,12 @@ async function route(request, env, origin) {
         const product=await env.DB.prepare("SELECT id FROM products WHERE id=? AND active=1").bind(productId).first();
         if (!product) return fail("A selected product is no longer available",409,origin);
         const priceRow=await env.DB.prepare("SELECT price FROM product_prices WHERE product_id=? AND variant_id IS NULL AND price_type=? AND is_active=1").bind(productId,type).first();
-        if (!priceRow) return fail("The selected price is no longer available",409,origin);
-        unitPrice=Number(priceRow.price);
+        if (priceRow) unitPrice=Number(priceRow.price);
+        else if (type==="piece") {
+          const legacy=await env.DB.prepare("SELECT price FROM products WHERE id=? AND active=1").bind(productId).first();
+          if (!legacy) return fail("The selected price is no longer available",409,origin);
+          unitPrice=Number(legacy.price);
+        } else return fail("The selected price is no longer available",409,origin);
       } else {
         if (Number(item.price||0)!==0) return fail("Custom request lines cannot set their own price",400,origin);
         unitPrice=0;

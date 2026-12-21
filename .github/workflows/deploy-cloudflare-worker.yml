@@ -43,14 +43,25 @@ jobs:
         run: npx wrangler d1 migrations apply novelty-delices --remote
       - name: Deploy Cloudflare Worker
         run: npx wrangler deploy
-      - name: Verify deployed Worker health
+      - name: Verify deployed Worker and public API
         run: |
+          API="https://novelty-delices-api.irched2521.workers.dev"
           for attempt in $(seq 1 10); do
-            if curl --fail --silent --show-error https://novelty-delices-api.irched2521.workers.dev/api/health; then
+            if curl --fail --silent --show-error "$API/api/health"; then
               echo
-              exit 0
+              break
+            fi
+            if [ "$attempt" -eq 10 ]; then
+              echo "Worker health check did not succeed."
+              exit 1
             fi
             sleep 3
           done
-          echo "Worker health check did not succeed."
-          exit 1
+          curl --fail --silent --show-error "$API/api/products"
+          echo
+          curl --fail --silent --show-error "$API/api/media"
+          echo
+          curl --fail --silent --show-error "$API/api/settings"
+          echo
+          ADMIN_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" "$API/api/admin/orders")
+          test "$ADMIN_STATUS" = "401" || (echo "Expected unauthenticated admin API to return 401, got $ADMIN_STATUS" && exit 1)

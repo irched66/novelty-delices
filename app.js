@@ -335,3 +335,66 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);refreshAnalytics();recordVisit();
 
 })();
+
+
+/* NOVA: floating dancing shop assistant, connected to shared API data. */
+function novaNormalise(value){
+ return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+  .replace(/ة/g,'ه').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+function novaAddMessage(html,who='bot'){
+ const host=$('#novaMessages');if(!host)return;
+ const item=document.createElement('div');
+ item.className='nova-message '+(who==='user'?'nova-user':'nova-bot');
+ item.innerHTML=html;host.append(item);host.scrollTop=host.scrollHeight;
+}
+function novaReply(question){
+ const q=novaNormalise(question), phone=String(settings.whatsapp||'').replace(/[^0-9]/g,'');
+ const display=phone.startsWith('213')?'0'+phone.slice(3):phone;
+ const wa=phone?'https://wa.me/'+phone:'';
+ const contact=phone?'<a href="tel:+'+phone+'">اتصال: '+escapeHtml(display)+'</a> · <a target="_blank" rel="noopener" href="'+wa+'">واتساب</a>':'رقم التواصل غير مضبوط حالياً.';
+ const address='حي عدل CSCEC، مسكن 1288، العمارة A3، رقم 31، علي منجلي، الخروب، ولاية قسنطينة، الجزائر';
+ const map='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(address);
+ const addressIntent=/(عنوان|العنوان|وين|موقع|مكان|adresse|address|location|where)/.test(q);
+ const contactIntent=/(هاتف|رقم|اتصال|اتصل|واتساب|whatsapp|telephone|phone|contact)/.test(q);
+ const deliveryIntent=/(توصيل|livraison|delivery|ولايه)/.test(q);
+ const bulkIntent=/(كيلو|كغ|kg|كميه|كبير|جمله|نصف الجمله|تخفيض|خصم|remise|gros|bulk|discount|بالجمله)/.test(q);
+ const words=q.split(' ').filter(w=>w.length>2);
+ const matches=products.filter(p=>{
+  const title=novaNormalise(p.name_ar||p.title);
+  return title&&(q.includes(title)||title.split(' ').some(w=>w.length>2&&words.includes(w)));
+ });
+ const priceLines=p=>[['piece','بالقطعة'],['kg','بالكيلوغرام'],['half','نصف الجملة'],['wholesale','الجملة']]
+  .filter(([key])=>p[key]!==''&&p[key]!=null&&Number.isFinite(Number(p[key]))&&Number(p[key])>=0)
+  .map(([key,label])=>label+': '+Number(p[key]).toLocaleString('fr-DZ')+' دج');
+ if(addressIntent)return 'عنواننا: '+escapeHtml(address)+'<br><a target="_blank" rel="noopener" href="'+map+'">افتحي Google Maps للوصول إلينا</a><br>'+contact;
+ if(contactIntent)return 'يسعدنا تواصلك! 🌷<br>'+contact;
+ if(deliveryIntent)return 'نستقبل الاستفسارات من جميع ولايات الجزائر. إمكانية التوصيل وتكلفته تؤكّدان حسب منطقتك قبل تثبيت الطلب. 🌸';
+ if(bulkIntent){
+  if(matches.length){const p=matches[0],prices=priceLines(p);return 'بالنسبة إلى '+escapeHtml(p.name_ar||p.title)+' 🌸<br>'+(prices.join('<br>')||'السعر غير مسجل حالياً.')+'<br>أي تخفيض أو هدية يؤكدهما المتجر بعد مراجعة الكمية.';}
+  return 'اكتبي اسم الحلوى والكمية المطلوبة (مثلاً: 2 كيلو مقرود)، وسأعرض الأسعار المسجلة. أي تخفيض أو هدية يؤكدهما المتجر قبل الطلب.';
+ }
+ if(/منتج|منتجات|اسعار|السعر|ثمن|كم|price|product|catalogue|prix/.test(q)||matches.length){
+  if(!products.length)return 'قائمة المنتجات والأسعار غير متاحة حالياً. '+(wa?'<a target="_blank" rel="noopener" href="'+wa+'">تواصلي مع المتجر عبر واتساب</a>':'');
+  const list=matches.length?matches:products;
+  return 'هذه الأسعار المسجلة لدينا حالياً 🌸<br>'+list.slice(0,8).map(p=>'<b>'+escapeHtml(p.name_ar||p.title)+'</b> — '+(priceLines(p).join(' · ')||'السعر عند الاستفسار')).join('<br>')+'<br>السعر والتوفر النهائي يؤكدهما المتجر.';
+ }
+ return 'أهلاً بك 🌸 اسأليني عن اسم الحلوى أو السعر أو الكمية أو التوصيل. وإذا لم تكن المعلومة مسجلة، سأوجهك للمتجر حتى لا أعطيك جواباً غير مؤكد.';
+}
+function novaSend(question){
+ const value=String(question||'').trim();if(!value)return;
+ novaAddMessage(escapeHtml(value),'user');$('#novaInput').value='';
+ novaAddMessage(novaReply(value),'bot');
+}
+const novaLauncher=$('#novaLauncher');
+if(novaLauncher){
+ novaLauncher.onclick=()=>{
+  novaLauncher.classList.remove('nova-tapped');void novaLauncher.offsetWidth;novaLauncher.classList.add('nova-tapped');
+  const panel=$('#novaPanel'),open=panel.hidden;panel.hidden=!open;
+  novaLauncher.setAttribute('aria-expanded',String(open));if(open)$('#novaInput').focus();
+ };
+ $('#novaClose').onclick=()=>{$('#novaPanel').hidden=true;novaLauncher.setAttribute('aria-expanded','false')};
+ $('#novaForm').onsubmit=e=>{e.preventDefault();novaSend($('#novaInput').value)};
+ $$('[data-nova-quick]').forEach(button=>button.onclick=()=>novaSend(button.dataset.novaQuick));
+}

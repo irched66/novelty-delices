@@ -1,5 +1,10 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
-const ALLOWED_ORIGIN = "https://novelty-delices.onrender.com";
+const DEFAULT_ORIGIN = "https://novelty-delices.onrender.com";
+const ALLOWED_ORIGINS = new Set([
+  "https://novelty-delices.pages.dev",
+  "https://novelty-delices.onrender.com",
+  "https://novelty-delices-test.onrender.com"
+]);
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
 
@@ -212,9 +217,10 @@ async function route(request, env, origin) {
 }
 export default {
   async fetch(request,env) {
-    const origin=request.headers.get("origin") || "";
-    if (origin && origin !== ALLOWED_ORIGIN) return new Response("Origin not allowed",{status:403});
-    try { return await route(request,env,ALLOWED_ORIGIN); }
-    catch (e) { return response({error:"Server error",detail:env.ENVIRONMENT==="development"?String(e):undefined},500,ALLOWED_ORIGIN); }
+    const requestOrigin=request.headers.get("origin") || "";
+    if (requestOrigin && !ALLOWED_ORIGINS.has(requestOrigin)) return new Response("Origin not allowed",{status:403});
+    const origin=requestOrigin || DEFAULT_ORIGIN;
+    try { return await route(request,env,origin); }
+    catch (e) { return response({error:"Server error",detail:env.ENVIRONMENT==="development"?String(e):undefined},500,origin); }
   }
 };

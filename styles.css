@@ -13,3 +13,22 @@
 
 
 .image-viewer{position:fixed;inset:0;z-index:120;background:rgba(22,8,14,.94);display:none;align-items:center;justify-content:center;padding:18px}.image-viewer.open{display:flex}.image-viewer figure{margin:0;max-width:min(100%,1100px);max-height:100%;display:grid;gap:12px;justify-items:center}.image-viewer img{display:block;max-width:100%;max-height:82vh;object-fit:contain;border:1px solid #c9a76f;box-shadow:0 20px 70px #0008}.image-viewer figcaption{color:#fff4df;text-align:center;font-size:13px;line-height:1.6}.image-viewer-close{position:absolute;top:max(14px,env(safe-area-inset-top));inset-inline-end:16px;width:46px;height:46px;border:1px solid #d7bd91;border-radius:50%;background:#4d1729;color:#fff;font-size:28px;cursor:pointer}.product-photo img,.media-tile img{cursor:zoom-in}.image-viewer-open{overflow:hidden}
+/* Algeria clock and live site counters */
+.topline{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
+.site-clock{display:flex;align-items:center;gap:10px;color:#f8e9c9;font-size:11px;direction:ltr}
+.site-clock strong{font-variant-numeric:tabular-nums;color:#e0bd78;letter-spacing:.06em}
+.site-clock span{opacity:.9}
+.site-stats{display:flex;justify-content:center;align-items:center;gap:clamp(24px,7vw,90px);padding:22px 16px;background:#fffdf9;border-block:1px solid var(--line);text-align:center;flex-wrap:wrap}
+.site-stats>div{display:grid;gap:4px;min-width:110px}
+.site-stats strong{font:700 clamp(24px,4vw,34px) 'DM Sans',sans-serif;color:var(--wine);font-variant-numeric:tabular-nums}
+.site-stats span{font-size:12px;color:var(--muted)}
+.install-app-btn{border:1px solid var(--gold);border-radius:24px;background:var(--wine);color:#fff;padding:11px 20px;min-height:44px;cursor:pointer}
+@media(max-width:560px){.topline{gap:6px;padding:8px}.topline-brand{font-size:9px}.site-clock{font-size:10px;gap:7px}.site-stats{gap:18px;padding:18px 10px}.site-stats>div{min-width:95px}}
+
+.topline .site-clock span{color:inherit;padding:0}.topline .site-clock strong{padding:0}
+
+.admin-login-panel{max-width:520px;margin:20px auto;padding:22px;background:#fffdf9;border:1px solid var(--line);border-radius:14px}
+.admin-login-panel h3{color:var(--wine);margin-top:0}.admin-login-panel form{display:grid;gap:14px}.admin-login-panel label{display:grid;gap:6px}.admin-login-panel input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px}
+.admin-bootstrap{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}.admin-bootstrap summary{cursor:pointer;color:var(--wine);font-weight:700}
+.admin-session-bar{display:flex;justify-content:space-between;align-items:center;padding:10px 0}.admin-session-bar button{border:1px solid var(--line);padding:8px 12px;border-radius:8px;background:#fff}
+.admin-order{padding:14px;margin:12px 0;border:1px solid var(--line);border-radius:10px;background:#fffdf9}.admin-order p{margin:6px 0;line-height:1.7}

@@ -102,6 +102,25 @@ async function route(request, env, origin) {
   const isAdmin = !!admin;
   if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
 
+  if (path === "/api/analytics" && request.method === "GET") {
+    const visitors = await env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS total_visitors FROM site_visits_daily").first();
+    const downloads = await env.DB.prepare("SELECT COUNT(*) AS total_downloads FROM site_downloads").first();
+    return response({total_visitors:visitors.total_visitors||0,total_downloads:downloads.total_downloads||0},200,origin);
+  }
+  if (path === "/api/analytics/visit" && request.method === "POST") {
+    const x=await body(request), visitorId=clean(x?.visitor_id,80);
+    if (!/^[0-9a-f-]{36}$/i.test(visitorId)) return fail("Valid visitor_id is required",400,origin);
+    const visitDate=new Date().toISOString().slice(0,10);
+    await env.DB.prepare("INSERT OR IGNORE INTO site_visits_daily(visitor_id,visit_date) VALUES(?,?)").bind(visitorId,visitDate).run();
+    return response({ok:true},202,origin);
+  }
+  if (path === "/api/analytics/download" && request.method === "POST") {
+    const x=await body(request), resource=clean(x?.resource,100);
+    if (!resource) return fail("Resource is required",400,origin);
+    await env.DB.prepare("INSERT INTO site_downloads(id,resource) VALUES(?,?)").bind(id(),resource).run();
+    return response({ok:true},202,origin);
+  }
+
   if (path === "/api/products" && request.method === "GET") {
     const rows = await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
     return response({items:rows.results},200,origin);
@@ -135,10 +154,12 @@ async function route(request, env, origin) {
   if (path === "/api/orders" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
     const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
-    if (!name || !phone || !JSON.parse(items).length) return fail("Name, phone and order items are required",400,origin);
+    const district=clean(x.district,120), commune=clean(x.commune,120), postal=clean(x.postal_code,5);
+    if (!name || !phone || !JSON.parse(items).length || !district || !commune || !/^\d{5}$/.test(postal))
+      return fail("Name, phone, district, commune, five-digit postal code and order items are required",400,origin);
     const orderId=id();
-    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
-      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,Math.max(0,Number(x.total)||0)).run();
+    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,district,commune,postal_code,items_json,total,status) VALUES(?,?,?,?,?,?,?,?,?,?, 'pending')")
+      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),district,commune,postal,items,Math.max(0,Number(x.total)||0)).run();
     return response({ok:true,id:orderId,status:"pending"},201,origin);
   }
   if (path === "/api/admin/orders" && request.method === "GET") {

@@ -52,16 +52,29 @@ function renderCart(){$('#cartCount').textContent=cart.length;$('#cartItems').in
 function renderMedia(){let g=$('#mediaGrid');if(!media.length)return;g.innerHTML='';media.forEach(m=>{let d=document.createElement('div');d.className='media-tile';d.innerHTML=m.type.startsWith('video')?'<video controls playsinline src="'+m.url+'"></video>':'<img src="'+m.url+'" alt="NOVELTY DÉLICES">';g.append(d)})}
 function renderAdmin(){let el=$('#adminProductList');el.innerHTML=products.map((p,i)=>'<div class="admin-product-row"><span>'+escapeHtml(p.title)+'</span><button data-del="'+i+'">حذف</button></div>').join('');el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{products.splice(+b.dataset.del,1);persist();renderAdmin();renderProducts();toast('تم حذف المنتج من هذا الجهاز')});$('#adminMediaList').innerHTML=media.map((m,i)=>'<div class="admin-product-row"><span>'+escapeHtml(m.name)+'</span><button data-med="'+i+'">حذف</button></div>').join('');$('#adminMediaList').querySelectorAll('[data-med]').forEach(b=>b.onclick=()=>{media.splice(+b.dataset.med,1);persist();renderMedia();renderAdmin()})}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function setLanguage(v){lang=v;document.documentElement.lang=v;document.documentElement.dir=v==='ar'?'rtl':'ltr';$$('[data-i18n]').forEach(el=>{let k=el.dataset.i18n;if(translations[v][k])el.innerHTML=translations[v][k]});$('#language').value=v;$$('.filter').forEach(b=>{let k=b.dataset.category;b.textContent=translations[v][k]||translations[v].all});}
+function setLanguage(v){lang=v;document.documentElement.lang=v;document.documentElement.dir=v==='ar'?'rtl':'ltr';$$('[data-i18n]').forEach(el=>{let k=el.dataset.i18n;if(translations[v][k])el.innerHTML=translations[v][k]});$('#language').value=v;updateStatLabels?.();$('.filter').forEach(b=>{let k=b.dataset.category;b.textContent=translations[v][k]||translations[v].all});}
+
+// Protected admin session and database-backed order inbox.
+const ADMIN_API='https://novelty-delices-api.irched2521.workers.dev';
+let adminToken=sessionStorage.getItem('noveltyAdminToken')||'';
+async function adminRequest(path,options={}){const headers={'content-type':'application/json',...(options.headers||{}),...(adminToken?{authorization:'Bearer '+adminToken}:{})};const r=await fetch(ADMIN_API+path,{...options,headers});const data=await r.json().catch(()=>({}));if(r.status===401){adminToken='';sessionStorage.removeItem('noveltyAdminToken');showAdminLogin();}if(!r.ok)throw new Error(data.error||'تعذر تنفيذ العملية');return data;}
+function showAdminLogin(){const login=$('#adminLoginPanel'),work=$('#adminWorkspace');if(login)login.hidden=false;if(work)work.hidden=true;}
+function showAdminWorkspace(email){$('#adminLoginPanel').hidden=true;$('#adminWorkspace').hidden=false;$('#adminSessionEmail').textContent=email||'المشرف';renderAdmin();loadAdminOrders();}
+$('#adminLoginForm')?.addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),s=$('#adminLoginStatus');s.textContent='جارٍ التحقق…';try{const r=await fetch(ADMIN_API+'/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:f.get('email'),password:f.get('password')})});const d=await r.json();if(!r.ok)throw new Error(d.error||'بيانات الدخول غير صحيحة');adminToken=d.token;sessionStorage.setItem('noveltyAdminToken',adminToken);showAdminWorkspace(d.admin?.email);e.target.reset();}catch(err){s.textContent=err.message;}});
+$('#adminBootstrapForm')?.addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),s=$('#adminBootstrapStatus');s.textContent='جارٍ إنشاء الحساب…';try{const r=await fetch(ADMIN_API+'/api/auth/bootstrap',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret:f.get('secret'),email:f.get('email'),password:f.get('password')})});const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر إنشاء الحساب');s.textContent='تم إنشاء الحساب. سجّل الدخول الآن.';e.target.reset();}catch(err){s.textContent=err.message;}});
+$('#adminLogout')?.addEventListener('click',()=>{adminToken='';sessionStorage.removeItem('noveltyAdminToken');showAdminLogin();});
+async function loadAdminOrders(){const box=$('#adminOrdersList');if(!box||!adminToken)return;box.textContent='جارٍ تحميل الطلبات…';try{const d=await adminRequest('/api/admin/orders');box.innerHTML=(d.items||[]).map(o=>'<article class="admin-order"><b>'+escapeHtml(o.customer_name||'')+'</b><p>'+escapeHtml(o.phone||'')+' · '+escapeHtml(o.wilaya||'')+' / '+escapeHtml(o.district||'')+' / '+escapeHtml(o.commune||'')+'</p><p>الرمز البريدي: '+escapeHtml(o.postal_code||'—')+'</p><p>'+escapeHtml(o.address||'')+'</p><small>'+escapeHtml(o.status||'')+' · '+escapeHtml(o.created_at||'')+'</small></article>').join('')||'لا توجد طلبات محفوظة بعد.';}catch(err){box.textContent=err.message;}}
+$('#refreshOrders')?.addEventListener('click',loadAdminOrders);
+
 $('#detectLocation').addEventListener('click',()=>{const status=$('#locationStatus'),btn=$('#detectLocation');if(!navigator.geolocation){status.textContent=lang==='fr'?'La géolocalisation n’est pas disponible sur cet appareil.':lang==='en'?'Geolocation is not available on this device.':'تحديد الموقع غير متاح على هذا الجهاز.';return}btn.disabled=true;status.textContent=lang==='fr'?'Recherche de votre position…':lang==='en'?'Finding your location…':'جارٍ تحديد موقعك…';navigator.geolocation.getCurrentPosition(pos=>{const lat=pos.coords.latitude.toFixed(6),lon=pos.coords.longitude.toFixed(6),coords=lat+', '+lon;$('#geoCoords').value=coords;const map=$('#mapLink');map.href='https://www.google.com/maps?q='+lat+','+lon;map.hidden=false;map.textContent=lang==='fr'?'Voir ma position sur la carte':lang==='en'?'View my location on map':'عرض موقعي على الخريطة';status.textContent=(lang==='fr'?'Position obtenue (précision ':lang==='en'?'Location found (accuracy ':'تم تحديد الموقع (دقة ')+Math.round(pos.coords.accuracy)+' m).';btn.disabled=false},err=>{status.textContent=err.code===1?(lang==='fr'?'Autorisation refusée. Vous pouvez saisir votre adresse manuellement.':lang==='en'?'Permission denied. You can enter your address manually.':'تم رفض الإذن. يمكنك إدخال العنوان يدوياً.'):(lang==='fr'?'Position introuvable. Vérifiez le GPS et réessayez.':lang==='en'?'Could not get location. Check GPS and try again.':'تعذر تحديد الموقع. تحقق من GPS ثم أعد المحاولة.');btn.disabled=false},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})});
 $('#wilayaSelect').addEventListener('change',renderDairas);$('#dairaSelect').addEventListener('change',renderCommunes);$('#communeSelect').addEventListener('change',fillPostalCode);$('#language').onchange=e=>{setLanguage(e.target.value);renderWilayas().then(()=>{if($('#wilayaSelect').value)renderDairas()})};$('#filters').onclick=e=>{let b=e.target.closest('[data-category]');if(!b)return;$$('.filter').forEach(x=>x.classList.toggle('active',x===b));renderProducts(b.dataset.category)};
 $('#menuBtn').onclick=()=>$('#mainNav').classList.toggle('open');$$('#mainNav a').forEach(a=>a.onclick=()=>$('#mainNav').classList.remove('open'));
-$('#openCart').onclick=()=>$('#cartOverlay').classList.add('open');$('#adminOpen').onclick=()=>{$('#adminOverlay').classList.add('open');renderAdmin()};$$('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).classList.remove('open'));$('#cartToContact').onclick=()=>{$('#cartOverlay').classList.remove('open');location.hash='#contact';if(cart.length)$('#orderForm [name=details]').value=cart.map(x=>x.title).join('، ')};
+$('#openCart').onclick=()=>$('#cartOverlay').classList.add('open');$('#adminOpen').onclick=()=>{$('#adminOverlay').classList.add('open');if(adminToken){showAdminWorkspace($('#adminSessionEmail')?.textContent||'المشرف')}else showAdminLogin()};$$('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).classList.remove('open'));$('#cartToContact').onclick=()=>{$('#cartOverlay').classList.remove('open');location.hash='#contact';if(cart.length)$('#orderForm [name=details]').value=cart.map(x=>x.title).join('، ')};
 $$('.admin-tabs button').forEach(b=>b.onclick=()=>{$$('.admin-tabs button').forEach(x=>x.classList.toggle('active',x===b));$$('.admin-panel').forEach(p=>p.classList.toggle('hidden',p.id!==b.dataset.tab))});
 $('#productForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),file=f.get('image'),p={title:f.get('title'),category:f.get('category'),description:f.get('description'),piece:f.get('piece'),kg:f.get('kg'),half:f.get('half'),wholesale:f.get('wholesale'),image:''};if(file&&file.size){let r=new FileReader();r.onload=()=>{p.image=r.result;products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')};r.readAsDataURL(file)}else{products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')}};
 $('#mediaUpload').onchange=e=>{[...e.target.files].forEach(file=>{let r=new FileReader();r.onload=()=>{media.push({name:file.name,type:file.type,url:r.result});persist();renderMedia();renderAdmin()};r.readAsDataURL(file)})};
 $('#saveSettings').onclick=()=>{settings={whatsapp:$('#whatsappSetting').value,email:$('#emailSetting').value,delivery:$('#deliverySetting').value};localStorage.setItem('noveltySettings',JSON.stringify(settings));toast('حُفظت الإعدادات على هذا الجهاز')};
-$('#orderForm').onsubmit=e=>{
+$('#orderForm').onsubmit=async e=>{
  e.preventDefault();
  const form=e.target, f=new FormData(form), submit=form.querySelector('[type="submit"]');
  const wilayaOption=$('#wilayaSelect').selectedOptions[0], dairaOption=$('#dairaSelect').selectedOptions[0], communeOption=$('#communeSelect').selectedOptions[0];
@@ -78,15 +91,64 @@ $('#orderForm').onsubmit=e=>{
   'التفاصيل: '+String(f.get('details')||''),
   cartText?'المنتجات المختارة: '+cartText:''
  ].filter(Boolean);
+ if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Enregistrement…':lang==='en'?'Saving…':'جارٍ تسجيل الطلب…'}
+ const orderItems=cart.length?cart.map(x=>({name:x.title,price:Number(x.price)||0,quantity:1})):[{name:String(f.get('details')||'طلب استفسار'),price:0,quantity:1}];
+ let savedToDatabase=false;
+ try{
+  const apiResult=await fetch('https://novelty-delices-api.irched2521.workers.dev/api/orders',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
+   customer_name:String(f.get('name')||''),phone:String(f.get('phone')||''),wilaya:wilayaOption?.textContent||'',
+   district:dairaOption?.textContent||'',commune:communeOption?.textContent||'',postal_code:String(f.get('postalCode')||''),
+   address:[String(f.get('details')||''),String(f.get('geoCoords')||'')].filter(Boolean).join(' | '),
+   items:orderItems,total:orderItems.reduce((sum,item)=>sum+item.price,0)
+  })});
+  savedToDatabase=apiResult.ok;
+ }catch(_){}
  if(!settings.whatsapp){
-  toast('رقم واتساب غير مضبوط. افتح إعدادات الموقع وأضف الرقم الدولي.');
+  toast(savedToDatabase?'تم تسجيل طلبكم بنجاح. رقم واتساب غير مضبوط حالياً.':'تعذر حفظ الطلب ورقم واتساب غير مضبوط؛ يرجى المحاولة لاحقاً.');
+  if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}
   return;
  }
- if(submit){submit.disabled=true;submit.textContent=lang==='fr'?'Ouverture de WhatsApp…':lang==='en'?'Opening WhatsApp…':'جارٍ فتح واتساب…'}
  const url='https://wa.me/'+String(settings.whatsapp).replace(/[^0-9]/g,'')+'?text='+encodeURIComponent(lines.join('\n'));
- toast('سيتم إرسال طلب الاستفسار عبر واتساب. لم يُسجّل في قاعدة بيانات حالياً.');
+ toast(savedToDatabase?'تم تسجيل الطلب وإرسال تفاصيله عبر واتساب.':'تعذر تسجيل الطلب في قاعدة البيانات؛ سيتم فتح واتساب لإرسال الاستفسار فقط.');
  window.location.href=url;
  if(submit){submit.disabled=false;submit.textContent=translations[lang].sendRequest||'إرسال طلب الاستفسار'}
 };
 $('#year').textContent=new Date().getFullYear();renderWilayas();renderProducts();renderCart();renderMedia();if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery)$('#deliverySetting').value=settings.delivery;
+
+// Algeria local clock, visitor analytics and genuine PWA installation count.
+const API_BASE='https://novelty-delices-api.irched2521.workers.dev';
+function updateAlgeriaClock(){
+ const now=new Date(),locale=lang==='fr'?'fr-DZ':lang==='en'?'en-DZ':'ar-DZ';
+ const time=new Intl.DateTimeFormat(locale,{timeZone:'Africa/Algiers',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);
+ const date=new Intl.DateTimeFormat(locale,{timeZone:'Africa/Algiers',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now);
+ const t=$('#siteClockTime'),d=$('#siteClockDate');if(t)t.textContent=time;if(d)d.textContent=date;
+}
+updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);
+const statText={
+ ar:{visitors:'عدد الزوار',downloads:'مرات تثبيت التطبيق',install:'تنزيل التطبيق'},
+ fr:{visitors:'Visiteurs',downloads:'Installations de l’application',install:'Installer l’application'},
+ en:{visitors:'Visitors',downloads:'App installations',install:'Install app'}
+};
+function updateStatLabels(){const x=statText[lang]||statText.ar;$('[data-stat="visitors"]').forEach(e=>e.textContent=x.visitors);$('[data-stat="downloads"]').forEach(e=>e.textContent=x.downloads);const b=$('#installAppBtn');if(b)b.textContent=x.install;}
+async function refreshAnalytics(){
+ try{const r=await fetch(API_BASE+'/api/analytics',{cache:'no-store'});if(!r.ok)return;const data=await r.json();$('#visitorCount').textContent=Number(data.total_visitors||0).toLocaleString(lang==='ar'?'ar-DZ':'en-US');$('#downloadCount').textContent=Number(data.total_downloads||0).toLocaleString(lang==='ar'?'ar-DZ':'en-US');}catch(_){}
+}
+async function recordVisit(){
+ try{
+  let visitorId=localStorage.getItem('noveltyVisitorId');
+  if(!visitorId){visitorId=crypto.randomUUID();localStorage.setItem('noveltyVisitorId',visitorId);}
+  if(sessionStorage.getItem('noveltyVisitRecorded'))return;
+  const r=await fetch(API_BASE+'/api/analytics/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({visitor_id:visitorId})});
+  if(r.ok)sessionStorage.setItem('noveltyVisitRecorded','1');
+ }catch(_){}
+}
+async function recordDownload(resource){
+ try{await fetch(API_BASE+'/api/analytics/download',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({resource})});await refreshAnalytics();}catch(_){}
+}
+let deferredInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const b=$('#installAppBtn');if(b)b.hidden=false;});
+$('#installAppBtn')?.addEventListener('click',async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;if(choice?.outcome==='accepted')toast(lang==='fr'?'Installation lancée':lang==='en'?'Installation started':'بدأ تثبيت التطبيق');deferredInstallPrompt=null;});
+window.addEventListener('appinstalled',()=>{recordDownload('pwa-install');const b=$('#installAppBtn');if(b)b.hidden=true;});
+updateStatLabels();recordVisit().finally(refreshAnalytics);if(adminToken)adminRequest('/api/health').then(()=>showAdminWorkspace('المشرف')).catch(()=>showAdminLogin());
+
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

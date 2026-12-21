@@ -37,3 +37,14 @@
 .media-editorial-link span{color:var(--gold);font-size:18px}
 @media(max-width:760px){.media-showcase{grid-template-columns:1fr}.media-showcase .media-city{height:280px}.media-editorial{min-height:230px}}
 @media(prefers-reduced-motion:reduce){.media-city img{transition:none}.media-city:hover img{transform:none}}
+
+/* Algeria clock and shared, privacy-preserving counters */
+.topline{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
+.site-clock{display:flex;align-items:center;gap:9px;color:#f8e9c9;font-size:11px;direction:ltr}
+.site-clock strong{font-variant-numeric:tabular-nums;color:#e0bd78;letter-spacing:.05em}
+.site-clock span{opacity:.9;padding:0}
+.site-stats{display:flex;justify-content:center;align-items:center;gap:clamp(24px,7vw,90px);padding:20px 16px;background:#fffdf9;border-block:1px solid var(--line);text-align:center;flex-wrap:wrap}
+.site-stats>div{display:grid;gap:4px;min-width:110px}
+.site-stats strong{font:700 clamp(24px,4vw,34px) 'DM Sans',sans-serif;color:var(--wine);font-variant-numeric:tabular-nums}
+.site-stats span{font-size:12px;color:var(--muted)}
+@media(max-width:560px){.topline{gap:6px;padding:8px}.site-clock{font-size:10px;gap:6px}.site-stats{gap:18px;padding:16px 10px}.site-stats>div{min-width:95px}}

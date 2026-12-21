@@ -37,3 +37,13 @@
 .media-editorial-link span{color:var(--gold);font-size:18px}
 @media(max-width:760px){.media-showcase{grid-template-columns:1fr}.media-showcase .media-city{height:280px}.media-editorial{min-height:230px}}
 @media(prefers-reduced-motion:reduce){.media-city img{transition:none}.media-city:hover img{transform:none}}
+
+/* PWA install CTA and transparent local counters */
+.install-cta{background:#b99354;color:#2e1720;border-color:#b99354;font-weight:700}
+.install-cta:hover{background:#a77e3f;color:#fff}
+.usage-stats{padding:18px 22px;background:#fffdf9;border-bottom:1px solid var(--line);text-align:center}
+.usage-stats>p{margin:0 0 10px;color:var(--muted);font-size:10px}
+.usage-stats>div{display:flex;justify-content:center;gap:clamp(18px,5vw,60px);flex-wrap:wrap}
+.usage-stats span{font-size:12px;color:#685960}
+.usage-stats b{color:var(--wine);font:700 18px 'DM Sans';margin-inline-start:6px}
+@media(max-width:560px){.hero-buttons .install-cta{width:100%}.usage-stats>div{gap:12px}.usage-stats span{font-size:10px}}

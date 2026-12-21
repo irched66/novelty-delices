@@ -158,10 +158,9 @@ async function route(request, env, origin) {
 
   if (path === "/api/orders" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
-    const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
-    if (!name || !phone || !JSON.parse(items).length) return fail("Name, phone and order items are required",400,origin);
-    const orderId=id(), parsedItems=JSON.parse(items);
-    const itemStatements=[];
+    const name=clean(x.customer_name,160), phone=clean(x.phone,40), parsedItems=Array.isArray(x.items)?x.items.slice(0,100):[];
+    if (!name || !phone || !parsedItems.length) return fail("Name, phone and order items are required",400,origin);
+    const orderId=id(), itemStatements=[], normalizedItems=[];
     let calculatedTotal=0;
     for (const item of parsedItems) {
       const qty=Number(item.quantity??1);
@@ -185,14 +184,15 @@ async function route(request, env, origin) {
         if (Number(item.price||0)!==0) return fail("Custom request lines cannot set their own price",400,origin);
         unitPrice=0;
       }
-      const lineTotal=qty*unitPrice;
+      const lineTotal=qty*unitPrice, productName=clean(item.title||item.product_name,180)||"Custom request", notes=clean(item.notes,500);
       calculatedTotal+=lineTotal;
+      normalizedItems.push({product_id:productId,title:productName,price_key:type,quantity:qty,unit_price:unitPrice,line_total:lineTotal,notes});
       itemStatements.push(env.DB.prepare("INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit_type,quantity,unit_price,line_total,notes) VALUES(?,?,?,NULL,?,?,?,?,?,?)")
-        .bind(id(),orderId,productId,clean(item.title||item.product_name,180)||"Custom request",type,qty,unitPrice,lineTotal,clean(item.notes,500)));
+        .bind(id(),orderId,productId,productName,type,qty,unitPrice,lineTotal,notes));
     }
     await env.DB.batch([
       env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status,district,postal_code) VALUES(?,?,?,?,?,?,?,?, 'pending',?,?)")
-        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,calculatedTotal,clean(x.district,120),clean(x.postal_code,12)),
+        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),JSON.stringify(normalizedItems),calculatedTotal,clean(x.district,120),clean(x.postal_code,12)),
       ...itemStatements
     ]);
     return response({ok:true,id:orderId,status:"pending",itemCount:itemStatements.length},201,origin);

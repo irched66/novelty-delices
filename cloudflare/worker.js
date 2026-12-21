@@ -158,7 +158,7 @@ async function route(request, env, origin) {
 
   if (path === "/api/orders" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
-    const name=clean(x.customer_name,160), phone=clean(x.phone,40), parsedItems=Array.isArray(x.items)?x.items.slice(0,100):[];
+    const name=clean(x.customer_name,160), phone=clean(x.phone,40), parsedItems=Array.isArray(x.items)?x.items.slice(0,99):[];
     if (!name || !phone || !parsedItems.length) return fail("Name, phone and order items are required",400,origin);
     const orderId=id(), itemStatements=[], normalizedItems=[];
     let calculatedTotal=0;

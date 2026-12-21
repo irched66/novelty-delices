@@ -1,0 +1,23 @@
+name: Validate NOVELTY DÉLICES
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [fix/backend-integration-2026-12-21]
+jobs:
+  syntax-and-d1-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check cloudflare/worker.js
+      - name: Smoke-test additive D1 migrations
+        run: python cloudflare/tests/validate-migrations.py

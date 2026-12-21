@@ -65,3 +65,19 @@
 @keyframes novaDance{0%,100%{transform:rotate(-5deg) translateY(0)}25%{transform:rotate(7deg) translateY(-5px)}50%{transform:rotate(-6deg) translateY(1px)}75%{transform:rotate(6deg) translateY(-4px)}}
 @media(max-width:480px){.nova-widget{inset-inline-end:12px;bottom:12px}.nova-launcher{min-height:58px;padding:4px 11px 4px 5px}.nova-launcher img{width:49px;height:49px}.nova-launcher-label{font-size:11px}.nova-panel{bottom:68px;height:min(500px,calc(100dvh - 100px))}}
 @media(prefers-reduced-motion:reduce){.nova-launcher img{animation:none}}
+
+
+/* NOVA tap-to-dance: a short walk-and-dance burst on every tap. */
+.nova-launcher img{transform-origin:50% 88%}
+.nova-launcher.nova-tapped img{animation:novaTapDance 1.35s ease-in-out 1}
+@keyframes novaTapDance{
+ 0%{transform:translateX(0) rotate(0) translateY(0)}
+ 12%{transform:translateX(-5px) rotate(-12deg) translateY(-3px)}
+ 25%{transform:translateX(5px) rotate(12deg) translateY(-8px)}
+ 38%{transform:translateX(-7px) rotate(-10deg) translateY(-2px)}
+ 52%{transform:translateX(7px) rotate(10deg) translateY(-9px)}
+ 68%{transform:translateX(-4px) rotate(-7deg) translateY(-2px)}
+ 82%{transform:translateX(4px) rotate(7deg) translateY(-5px)}
+ 100%{transform:translateX(0) rotate(0) translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){.nova-launcher.nova-tapped img{animation:none}}

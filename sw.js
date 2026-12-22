@@ -1,4 +1,4 @@
-const CACHE='novelty-delices-v12';
+const CACHE='novelty-delices-v13';
 const ASSETS=['/','/index.html','/styles.css?v=3','/planner.css','/planner.js','/viewer.js','/app.js','/pwa-install.js','/manifest.webmanifest','/nova.svg','/Screenshot_20261221-134833.jpg','/images%20(6).jpeg','/575261792_1797857305924870.mp4?v=2','/data/algeria-admin.json'];
 self.addEventListener('install',event=>{self.skipWaiting();event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).catch(()=>{}));});
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})()));

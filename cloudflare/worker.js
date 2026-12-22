@@ -1,5 +1,5 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
-const DEFAULT_ORIGIN = "https://novelty-delices.onrender.com";
+const DEFAULT_ORIGIN = "https://novelty-delices.pages.dev";
 const ALLOWED_ORIGINS = new Set([
   "https://novelty-delices.pages.dev",
   "https://release-integrated-backend-2.novelty-delices.pages.dev",

@@ -133,7 +133,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const tokenKey='noveltyAdminToken';
  const api={
   async request(path,options={}){
-   const headers={'content-type':'application/json',...(options.headers||{})};
+   const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
+   const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
    let res;
    try{res=await fetch(API_BASE+path,{...options,headers});}
@@ -143,6 +144,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
    return data;
   }
  };
+ api.upload=async(path,file,mediaType)=>{const form=new FormData();form.append('file',file);if(mediaType)form.append('media_type',mediaType);return api.request(path,{method:'POST',body:form});};
  window.NOVELTY_API=api;
  const fromRow=p=>({id:p.id,title:(lang==='fr'?(p.name_fr||p.name_ar):lang==='en'?(p.name_en||p.name_ar):p.name_ar)||'NOVELTY',name_ar:p.name_ar,name_fr:p.name_fr,name_en:p.name_en,category:p.category||'traditional',description:p.description||'',piece:p.piece??p.price??'',kg:p.kg??'',half:p.half_wholesale??'',wholesale:p.wholesale??'',image:p.image_url||''});
  async function loadPublicProducts(){
@@ -210,12 +212,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   if(m){
    const mediaHost=$('#adminMediaList');
    const mediaForm=document.createElement('form');mediaForm.style.cssText='display:grid;gap:8px;margin:10px 0';
-   mediaForm.innerHTML='<label>رابط عام للصورة أو الفيديو<input name="url" type="url" placeholder="https://..." required></label><label>النوع<select name="type"><option value="image">صورة</option><option value="video">فيديو</option></select></label><button class="btn primary" type="submit">إضافة الرابط إلى المعرض</button><small>هذا يحفظ الرابط فقط؛ لا يرفع الملف من الهاتف.</small>';
-   mediaForm.onsubmit=async ev=>{
-    ev.preventDefault();const fd=new FormData(mediaForm);
-    try{await api.request('/api/admin/media',{method:'POST',body:JSON.stringify({file_key:fd.get('url'),media_type:fd.get('type')})});mediaForm.reset();await loadAdmin();await loadPublicMedia();toast('تمت إضافة رابط الوسائط إلى المعرض.');}
-    catch(err){toast('تعذر إضافة الوسائط: '+err.message);}
-   };
+   mediaForm.innerHTML='<label>رفع صورة أو فيديو من الهاتف<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><label>أو رابط عام جاهز (اختياري)<input name="url" type="url" placeholder="https://..."></label><label>النوع<select name="type"><option value="image">صورة</option><option value="video">فيديو</option></select></label><button class="btn primary" type="submit">رفع وإضافة إلى المعرض</button><small>الصور حتى 10 MB، والفيديوهات حتى 50 MB.</small>';
+   mediaForm.onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(mediaForm),file=fd.get('file'),type=fd.get('type');try{if(file&&file.size)await api.upload('/api/admin/media/upload',file,type);else if(fd.get('url'))await api.request('/api/admin/media',{method:'POST',body:JSON.stringify({file_key:fd.get('url'),media_type:type})});else throw new Error('اختر ملفاً أو أدخل رابطاً عاماً.');mediaForm.reset();await loadAdmin();await loadPublicMedia();toast('تم رفع الوسائط وحفظها على الخادم.');}catch(err){toast('تعذر رفع الوسائط: '+err.message);}};
    mediaHost.append(mediaForm);
    m.items.forEach(item=>{
     const row=document.createElement('div');row.className='admin-product-row';
@@ -285,9 +283,9 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  if(productForm)productForm.onsubmit=async e=>{
   e.preventDefault();if(!sessionStorage.getItem(tokenKey)){toast('سجّل الدخول إلى الإدارة أولاً.');return;}
   const f=new FormData(productForm),file=f.get('image');
-  if(file&&file.size){toast('رفع الصور المشتركة غير مفعّل بعد؛ لن نحفظها محلياً على جهاز واحد.');return;}
   const payload={name_ar:String(f.get('title')||''),name_fr:String(f.get('title_fr')||''),name_en:String(f.get('title_en')||''),description:String(f.get('description')||''),category:String(f.get('category')||'traditional'),image_url:String(f.get('image_url')||''),piece:f.get('piece'),kg:f.get('kg'),half_wholesale:f.get('half'),wholesale:f.get('wholesale'),active:true};
   try{
+   if(file&&file.size){const uploaded=await api.upload('/api/admin/uploads',file);payload.image_url=uploaded.url;}
    const path=editingProductId?'/api/admin/products/'+encodeURIComponent(editingProductId):'/api/admin/products';
    await api.request(path,{method:editingProductId?'PUT':'POST',body:JSON.stringify(payload)});
    editingProductId=null;productForm.reset();if(cancelEditButton)cancelEditButton.hidden=true;

@@ -34,12 +34,21 @@ Review all files in `migrations/` before deployment. They create price tiers, pr
 - Admin orders: `GET /api/admin/orders`, `PATCH /api/admin/orders/:id`
 - Admin reviews: `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id`
 - Admin settings: `PUT /api/admin/settings`
-- Admin media metadata: `GET/POST /api/admin/media`, `DELETE /api/admin/media/:id`
+- Admin media: `GET/POST /api/admin/media`, `POST /api/admin/media/upload`, `POST /api/admin/uploads`, `DELETE /api/admin/media/:id`
+- Shared media delivery: `GET/HEAD /media/:key`
 
-Media endpoints store metadata only. Shared image/video upload is intentionally disabled until a reliable no-cost object-storage option is approved. Do not upload image/video bytes to D1 or claim a browser-local file is shared.
+Shared uploads use Cloudflare R2 bucket `novelty-delices-media` through Worker binding `MEDIA_BUCKET`; D1 stores only media URLs and metadata. Admins can upload JPG/PNG/WEBP/GIF images up to 10 MB and MP4/WEBM/MOV videos up to 50 MB. Files are delivered through the Worker `/media/` route. Per-file caps do not impose a monthly spend cap; monitor usage against the free allowance shown in the account.
 
 ## Important
 - The integrated frontend on this branch uses the Worker for shared products, orders, settings, media metadata, and analytics. The live production website remains on `main` until the PR is merged and deployment is explicitly approved.
 - Do not change or delete any existing D1 tables.
 - Do not put either secret in GitHub, frontend JavaScript, or chat.
 - Restrict the Worker CORS origin to the exact production site before launch.
+
+
+## R2 setup (one-time)
+1. In Cloudflare Dashboard, open **R2 Object Storage** and create bucket `novelty-delices-media` in the same account as the Worker.
+2. Open **Workers & Pages → novelty-delices-api → Settings → Bindings → Add → R2 bucket**.
+3. Set variable name `MEDIA_BUCKET` and select `novelty-delices-media`.
+4. Do not enable public bucket access. The Worker serves stored files.
+5. Monitor R2 usage; per-file limits are not a monthly spend cap.

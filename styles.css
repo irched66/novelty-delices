@@ -99,3 +99,19 @@
 .review-card small{color:var(--muted);font-size:11px}
 .review-empty{margin:0;color:var(--muted);line-height:1.8}
 @media(max-width:760px){.reviews-layout{grid-template-columns:1fr}.review-form,.review-list{padding:15px}}
+
+/* Compact side installation tab */
+.install-app-btn{
+ position:fixed!important;z-index:44;inset-inline-start:0;top:42%;
+ margin:0!important;padding:13px 9px!important;min-height:0;
+ border:1px solid #b99354!important;border-inline-start:0!important;
+ border-radius:0 12px 12px 0!important;background:#fffaf2!important;
+ color:#641c31!important;box-shadow:0 5px 20px #32101a25!important;
+ writing-mode:vertical-rl;white-space:nowrap;font-size:11px!important;
+}
+.install-app-btn[hidden]{display:none!important}
+@media(max-width:560px){.install-app-btn{top:39%;padding:11px 7px!important;font-size:10px!important}}
+/* Touch dragging for NOVA; chat panel remains normally interactive */
+.nova-launcher{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.nova-launcher:active{cursor:grabbing}
+.nova-widget{max-width:calc(100vw - 16px)}

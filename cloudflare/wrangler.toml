@@ -7,3 +7,7 @@ migrations_dir = "migrations"
 binding = "DB"
 database_name = "novelty-delices"
 database_id = "05f6ea8d-6b22-425d-85f1-66dd201ba609"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "novelty-delices-media"

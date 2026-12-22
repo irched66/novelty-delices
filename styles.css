@@ -135,3 +135,18 @@
   inset-inline-end:auto!important;
   border-radius:12px 0 0 12px!important;
 }
+
+
+/* Install action stays in the top bar beside the menu */
+.head-actions .install-app-btn{
+  position:static!important; inset:auto!important; top:auto!important;
+  transform:none!important; writing-mode:horizontal-tb!important;
+  white-space:nowrap; min-height:36px; padding:8px 11px!important;
+  margin:0!important; border:1px solid var(--gold)!important;
+  border-radius:22px!important; background:#fffaf2!important;
+  color:var(--wine)!important; box-shadow:none!important;
+  font-size:11px!important; z-index:auto!important;
+}
+@media(max-width:560px){
+  .head-actions .install-app-btn{min-height:32px;padding:6px 7px!important;font-size:9px!important}
+}

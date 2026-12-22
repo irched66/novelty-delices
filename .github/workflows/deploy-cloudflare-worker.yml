@@ -59,7 +59,7 @@ jobs:
           done
           curl --fail --silent --show-error "$API/api/products"
           echo
-          curl --fail --silent --show-error "$API/api/media"
+          curl --fail --silent --show-error "$API/api/reviews"
           echo
           curl --fail --silent --show-error "$API/api/settings"
           echo

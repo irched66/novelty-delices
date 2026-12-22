@@ -1,14 +1,17 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
-const DEFAULT_ORIGIN = "https://novelty-delices.onrender.com";
+const DEFAULT_ORIGIN = "https://novelty-delices.pages.dev";
 const ALLOWED_ORIGINS = new Set([
   "https://novelty-delices.pages.dev",
+  "https://release-integrated-backend-2.novelty-delices.pages.dev",
+  "https://7296a716.novelty-delices.pages.dev",
+  "https://release-integrated-backend-2026-12-22.novelty-delices.pages.dev",
   "https://novelty-delices.onrender.com",
   "https://novelty-delices-test.onrender.com"
 ]);
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
 
-function response(data, status = 200, origin = ALLOWED_ORIGIN, extra = {}) {
+function response(data, status = 200, origin = DEFAULT_ORIGIN, extra = {}) {
   return new Response(JSON.stringify(data), { status, headers: {
     ...JSON_HEADERS, "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, authorization",
@@ -47,6 +50,10 @@ async function verify(token, secret) {
 function id() { return crypto.randomUUID(); }
 async function body(request) { try { return await request.json(); } catch { return null; } }
 function clean(value, max=500) { return String(value ?? "").trim().slice(0,max); }
+function mediaUrl(origin, fileKey) {
+  if (fileKey.startsWith("https://") || fileKey.startsWith("http://")) return fileKey;
+  return origin + "/media/" + String(fileKey).split("/").map(encodeURIComponent).join("/");
+}
 async function requireAdmin(request, env) {
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -61,6 +68,50 @@ async function route(request, env, origin) {
   }});
   if (!env.DB) return fail("D1 binding DB is missing",500,origin);
 
+  if (path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
+    if (!env.MEDIA_BUCKET) return fail("Media storage is not configured; R2 binding MEDIA_BUCKET is missing",503,origin);
+    let key;
+    try { key=decodeURIComponent(path.slice("/media/".length)); }
+    catch { return fail("Invalid media path",400,origin); }
+    if (!key || key.split("/").some(part=>!part||part==="."||part==="..") || key.includes("\\"))
+      return fail("Invalid media path",400,origin);
+    let object;
+    if (request.method==="HEAD") {
+      object=await env.MEDIA_BUCKET.head(key);
+    } else {
+      const rangeHeaders=request.headers.has("If-Range")?undefined:request.headers;
+      try {
+        object=await env.MEDIA_BUCKET.get(key,{range:rangeHeaders});
+      } catch (error) {
+        if (error instanceof Error && error.message.endsWith("(10039)")) {
+          const head=await env.MEDIA_BUCKET.head(key);
+          if (!head) return fail("Media file not found",404,origin);
+          return new Response("Range Not Satisfiable",{status:416,headers:{
+            "content-range":`bytes */${head.size}`,"access-control-allow-origin":"*","cross-origin-resource-policy":"cross-origin"
+          }});
+        }
+        throw error;
+      }
+    }
+    if (!object) return fail("Media file not found",404,origin);
+    const headers=new Headers();
+    object.writeHttpMetadata(headers);
+    headers.set("etag",object.httpEtag);
+    headers.set("cache-control",object.httpMetadata?.cacheControl || "public, max-age=3600");
+    headers.set("accept-ranges","bytes");
+    headers.set("access-control-allow-origin","*");
+    headers.set("cross-origin-resource-policy","cross-origin");
+    headers.set("x-content-type-options","nosniff");
+    if (!headers.has("content-length")) headers.set("content-length",String(object.size));
+    const range=object.range;
+    if (range && typeof range.offset==="number" && typeof range.length==="number" && range.length>0 && range.length<object.size) {
+      const end=range.offset+range.length-1;
+      headers.set("content-range",`bytes ${range.offset}-${end}/${object.size}`);
+      headers.set("content-length",String(range.length));
+      return new Response(object.body,{status:206,headers});
+    }
+    return new Response(request.method==="HEAD"?null:object.body,{status:200,headers});
+  }
   if (path === "/api/health" && request.method === "GET") {
     const r = await env.DB.prepare("SELECT COUNT(*) AS admins FROM admins").first();
     return response({ok:true,service:"NOVELTY DÉLICES API",adminCount:r.admins},200,origin);
@@ -76,8 +127,9 @@ async function route(request, env, origin) {
       return fail("Use a valid email and a password of at least 12 characters",400,origin);
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
     const hash = await passwordHash(password,salt);
-    await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) VALUES (?,?,?,?,?)")
+    const created=await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM admins)")
       .bind(id(),email,hash,salt,ITERATIONS).run();
+    if (!created.meta.changes) return fail("Initial setup is already closed",409,origin);
     return response({ok:true,message:"Admin created. Sign in now."},201,origin);
   }
   if (path === "/api/auth/login" && request.method === "POST") {
@@ -107,44 +159,125 @@ async function route(request, env, origin) {
   const isAdmin = !!admin;
   if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
 
+
+  if (path === "/api/analytics" && request.method === "GET") {
+    const visitors = await env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS total_visitors FROM novelty_analytics_visits").first();
+    const downloads = await env.DB.prepare("SELECT COUNT(*) AS total_downloads FROM novelty_analytics_downloads").first();
+    return response({total_visitors:visitors.total_visitors||0,total_downloads:downloads.total_downloads||0},200,origin);
+  }
+  if (path === "/api/analytics/visit" && request.method === "POST") {
+    const x=await body(request), visitorId=clean(x?.visitor_id,80);
+    if (!/^[0-9a-f-]{36}$/i.test(visitorId)) return fail("Valid visitor_id is required",400,origin);
+    const dateParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Algiers",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const visitDate=dateParts.find(x=>x.type==="year").value+"-"+dateParts.find(x=>x.type==="month").value+"-"+dateParts.find(x=>x.type==="day").value;
+    await env.DB.prepare("INSERT OR IGNORE INTO novelty_analytics_visits(visitor_id,visit_date) VALUES(?,?)").bind(visitorId,visitDate).run();
+    return response({ok:true},202,origin);
+  }
+  if (path === "/api/analytics/download" && request.method === "POST") {
+    const x=await body(request), resource=clean(x?.resource,100);
+    if (resource !== "pwa-install") return fail("Unsupported download event",400,origin);
+    await env.DB.prepare("INSERT INTO novelty_analytics_downloads(id,resource) VALUES(?,?)").bind(id(),resource).run();
+    return response({ok:true},202,origin);
+  }
+
+  const priceTypes = ["piece","kg","half_wholesale","wholesale"];
+  const attachPrices = async rows => {
+    if (!rows.length) return rows;
+    const ids = rows.map(p=>p.id), marks=ids.map(()=>"?").join(",");
+    const prices = await env.DB.prepare(`SELECT product_id,price_type,price FROM product_prices WHERE is_active=1 AND product_id IN (${marks})`).bind(...ids).all();
+    const byId = new Map();
+    for (const row of prices.results) {
+      if (!byId.has(row.product_id)) byId.set(row.product_id,{});
+      byId.get(row.product_id)[row.price_type] = row.price;
+    }
+    return rows.map(p=>({...p,...(byId.get(p.id)||{})}));
+  };
+  const priceStatements = (productId,x) => {
+    const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>[k,Number(x[k])]);
+    if (values.some(([,v])=>!Number.isFinite(v)||v<0)) throw new Error("Invalid price tier");
+    return values.map(([type,value])=>env.DB.prepare("INSERT INTO product_prices(id,product_id,variant_id,price_type,price,currency,is_active) VALUES(?,?,NULL,?,?,'DZD',1) ON CONFLICT(product_id,price_type) WHERE variant_id IS NULL DO UPDATE SET price=excluded.price,is_active=1,updated_at=CURRENT_TIMESTAMP").bind(id(),productId,type,value));
+  };
+
   if (path === "/api/products" && request.method === "GET") {
-    const rows = await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
-    return response({items:rows.results},200,origin);
+    const rows=await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,category,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
+    return response({items:await attachPrices(rows.results)},200,origin);
   }
   if (path === "/api/admin/products" && request.method === "GET") {
-    const rows = await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC").all();
-    return response({items:rows.results},200,origin);
+    const rows=await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC").all();
+    return response({items:await attachPrices(rows.results)},200,origin);
   }
   if (path === "/api/admin/products" && request.method === "POST") {
-    const x = await body(request); if (!x) return fail("Invalid product",400,origin);
-    const name = clean(x.name_ar,180); const price = Number(x.price);
-    if (!name || !Number.isFinite(price) || price < 0) return fail("Arabic name and valid price are required",400,origin);
-    const productId=id();
-    await env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1).run();
+    const x=await body(request); if (!x) return fail("Invalid product",400,origin);
+    const name=clean(x.name_ar,180), values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
+    const imageUrl=clean(x.image_url,2000);
+    let imageParsed; if(imageUrl){try{imageParsed=new URL(imageUrl);}catch{return fail("Invalid product image URL",400,origin);}if(!["http:","https:"].includes(imageParsed.protocol))return fail("Invalid product image URL",400,origin);}
+    if (!name||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Arabic name and at least one valid price are required",400,origin);
+    const productId=id(), basePrice=Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0]));
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",basePrice,imageUrl||null,x.active===false?0:1),
+      ...priceStatements(productId,x)
+    ]);
     return response({ok:true,id:productId},201,origin);
   }
-  const productMatch = path.match(/^\/api\/admin\/products\/([\w-]+)$/);
+  const productMatch=path.match(/^\/api\/admin\/products\/([A-Za-z0-9_-]+)$/);
   if (productMatch && request.method === "PUT") {
     const x=await body(request); if (!x) return fail("Invalid product",400,origin);
-    const price=Number(x.price); if (!clean(x.name_ar,180)||!Number.isFinite(price)||price<0) return fail("Invalid product fields",400,origin);
-    const r=await env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?")
-      .bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]).run();
-    return response({ok:true,changes:r.meta.changes},200,origin);
+    const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
+    const imageUrl=clean(x.image_url,2000);
+    let imageParsed; if(imageUrl){try{imageParsed=new URL(imageUrl);}catch{return fail("Invalid product image URL",400,origin);}if(!["http:","https:"].includes(imageParsed.protocol))return fail("Invalid product image URL",400,origin);}
+    if (!clean(x.name_ar,180)||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Invalid product fields",400,origin);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),imageUrl||null,x.active===false?0:1,productMatch[1]),
+      env.DB.prepare("DELETE FROM product_prices WHERE product_id=?").bind(productMatch[1]),
+      ...priceStatements(productMatch[1],x)
+    ]);
+    return response({ok:true},200,origin);
   }
   if (productMatch && request.method === "DELETE") {
-    const r=await env.DB.prepare("DELETE FROM products WHERE id=?").bind(productMatch[1]).run();
-    return response({ok:true,changes:r.meta.changes},200,origin);
+    const r=await env.DB.prepare("UPDATE products SET active=0 WHERE id=?").bind(productMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes,archived:true},200,origin);
   }
 
   if (path === "/api/orders" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
-    const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
-    if (!name || !phone || !JSON.parse(items).length) return fail("Name, phone and order items are required",400,origin);
-    const orderId=id();
-    await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
-      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,Math.max(0,Number(x.total)||0)).run();
-    return response({ok:true,id:orderId,status:"pending"},201,origin);
+    const name=clean(x.customer_name,160), phone=clean(x.phone,40), parsedItems=Array.isArray(x.items)?x.items.slice(0,99):[];
+    if (!name || !phone || !parsedItems.length) return fail("Name, phone and order items are required",400,origin);
+    const orderId=id(), itemStatements=[], normalizedItems=[];
+    let calculatedTotal=0;
+    for (const item of parsedItems) {
+      const qty=Number(item.quantity??1);
+      if (!Number.isFinite(qty)||qty<=0||qty>10000) return fail("Invalid item quantity",400,origin);
+      const productId=clean(item.product_id,80)||null;
+      const type=clean(item.price_key||item.unit_type||"custom",30);
+      const allowed=["piece","kg","half_wholesale","wholesale","box","dozen","custom"];
+      if (!allowed.includes(type)) return fail("Invalid item price type",400,origin);
+      let unitPrice=0;
+      if (productId) {
+        const product=await env.DB.prepare("SELECT id FROM products WHERE id=? AND active=1").bind(productId).first();
+        if (!product) return fail("A selected product is no longer available",409,origin);
+        const priceRow=await env.DB.prepare("SELECT price FROM product_prices WHERE product_id=? AND variant_id IS NULL AND price_type=? AND is_active=1").bind(productId,type).first();
+        if (priceRow) unitPrice=Number(priceRow.price);
+        else if (type==="piece") {
+          const legacy=await env.DB.prepare("SELECT price FROM products WHERE id=? AND active=1").bind(productId).first();
+          if (!legacy) return fail("The selected price is no longer available",409,origin);
+          unitPrice=Number(legacy.price);
+        } else return fail("The selected price is no longer available",409,origin);
+      } else {
+        if (Number(item.price||0)!==0) return fail("Custom request lines cannot set their own price",400,origin);
+        unitPrice=0;
+      }
+      const lineTotal=qty*unitPrice, productName=clean(item.title||item.product_name,180)||"Custom request", notes=clean(item.notes,500);
+      calculatedTotal+=lineTotal;
+      normalizedItems.push({product_id:productId,title:productName,price_key:type,quantity:qty,unit_price:unitPrice,line_total:lineTotal,notes});
+      itemStatements.push(env.DB.prepare("INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit_type,quantity,unit_price,line_total,notes) VALUES(?,?,?,NULL,?,?,?,?,?,?)")
+        .bind(id(),orderId,productId,productName,type,qty,unitPrice,lineTotal,notes));
+    }
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status,district,postal_code) VALUES(?,?,?,?,?,?,?,?, 'pending',?,?)")
+        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),JSON.stringify(normalizedItems),calculatedTotal,clean(x.district,120),clean(x.postal_code,12)),
+      ...itemStatements
+    ]);
+    return response({ok:true,id:orderId,status:"pending",itemCount:itemStatements.length},201,origin);
   }
   if (path === "/api/admin/orders" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 300").all();
@@ -183,8 +316,13 @@ async function route(request, env, origin) {
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
 
+  if (path === "/api/media" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,file_key,media_type,created_at FROM media ORDER BY created_at DESC LIMIT 100").all();
+    return response({items:rows.results.map(x=>({...x,url:mediaUrl(url.origin,x.file_key),type:x.media_type}))},200,origin);
+  }
+
   if (path === "/api/settings" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT key,value FROM settings").all();
+    const rows=await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('whatsapp','email','delivery_fee','business_address')").all();
     return response({settings:Object.fromEntries(rows.results.map(x=>[x.key,x.value]))},200,origin);
   }
   if (path === "/api/admin/settings" && request.method === "PUT") {
@@ -196,20 +334,46 @@ async function route(request, env, origin) {
     return response({ok:true,saved:statements.length},200,origin);
   }
 
+  if ((path === "/api/admin/uploads" || path === "/api/admin/media/upload") && request.method === "POST") {
+    if (!env.MEDIA_BUCKET) return fail("Media storage is not configured; add the R2 bucket binding MEDIA_BUCKET",503,origin);
+    if (Number(request.headers.get("content-length")||0)>52*1024*1024) return fail("Upload exceeds the 50 MB limit",413,origin);
+    let form; try { form=await request.formData(); } catch { return fail("Expected multipart file upload",400,origin); }
+    const file=form.get("file"), mediaType=clean(form.get("media_type"),10);
+    if (!file || typeof file==="string" || typeof file.stream!=="function" || !file.size) return fail("Choose a file first",400,origin);
+    const imageTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}, videoTypes={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
+    const isImage=!!imageTypes[file.type], isVideo=!!videoTypes[file.type];
+    if (!isImage&&!isVideo) return fail("Supported formats: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV",415,origin);
+    if (file.size>(isImage?10:50)*1024*1024) return fail(isImage?"Image limit is 10 MB":"Video limit is 50 MB",413,origin);
+    if (path.endsWith("/media/upload") && mediaType!==(isImage?"image":"video")) return fail("Media type does not match the uploaded file",400,origin);
+    const ext=(isImage?imageTypes:videoTypes)[file.type], key="uploads/"+new Date().toISOString().slice(0,10)+"/"+id()+"."+ext;
+    await env.MEDIA_BUCKET.put(key,file,{
+      httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"},
+      customMetadata:{originalName:clean(file.name,180)}
+    });
+    const publicUrl=mediaUrl(url.origin,key);
+    if(path.endsWith("/media/upload")){const mediaId=id();await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,mediaType).run();return response({ok:true,id:mediaId,key,url:publicUrl,media_type:mediaType,size:file.size},201,origin);}
+    return response({ok:true,key,url:publicUrl,size:file.size,content_type:file.type},201,origin);
+  }
   if (path === "/api/admin/media" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT * FROM media ORDER BY created_at DESC").all();
     return response({items:rows.results},200,origin);
   }
   if (path === "/api/admin/media" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid media metadata",400,origin);
-    const key=clean(x.file_key,500), type=clean(x.media_type,30);
-    if (!key||!["image","video"].includes(type)) return fail("file_key and media_type image/video are required",400,origin);
+    const key=clean(x.file_key,2000), type=clean(x.media_type,30);
+    let parsedUrl; try { parsedUrl=new URL(key); } catch { return fail("A valid public media URL is required",400,origin); }
+    if (!["http:","https:"].includes(parsedUrl.protocol)||!["image","video"].includes(type)) return fail("A public HTTP(S) URL and media_type image/video are required",400,origin);
     const mediaId=id();
     await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,type).run();
     return response({ok:true,id:mediaId},201,origin);
   }
   const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
   if (mediaMatch && request.method === "DELETE") {
+    const item=await env.DB.prepare("SELECT file_key FROM media WHERE id=?").bind(mediaMatch[1]).first();
+    if(item && !item.file_key.startsWith("https://") && !item.file_key.startsWith("http://")){
+      if(!env.MEDIA_BUCKET) return fail("Media storage is not configured; cannot safely delete the stored file",503,origin);
+      await env.MEDIA_BUCKET.delete(item.file_key);
+    }
     const r=await env.DB.prepare("DELETE FROM media WHERE id=?").bind(mediaMatch[1]).run();
     return response({ok:true,changes:r.meta.changes},200,origin);
   }

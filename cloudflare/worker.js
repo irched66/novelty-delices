@@ -120,7 +120,7 @@ async function route(request, env, origin) {
     const name = clean(x.name_ar,180); const price = Number(x.price);
     if (!name || !Number.isFinite(price) || price < 0) return fail("Arabic name and valid price are required",400,origin);
     const productId=id();
-    await env.DB.prepare("undefined")
+    await env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,price_piece,price_kg,price_half,price_wholesale,image_url,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),clean(x.category,40)||"traditional",price,Number(x.price_piece)||0,Number(x.price_kg)||0,Number(x.price_half)||0,Number(x.price_wholesale)||0,clean(x.image_url,2000)||null,x.active===false?0:1).run();
     return response({ok:true,id:productId},201,origin);
   }

@@ -1,6 +1,6 @@
 # NOVELTY DÉLICES — Backend integration audit
 
-Branch: `fix/backend-integration-2026-12-21`
+Branch: `release/integrated-backend-2026-12-22`
 
 ## Production context verified from repository and prior D1 inspection
 

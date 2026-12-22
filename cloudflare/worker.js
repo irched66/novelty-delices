@@ -72,16 +72,41 @@ async function route(request, env, origin) {
     catch { return fail("Invalid media path",400,origin); }
     if (!key || key.split("/").some(part=>!part||part==="."||part==="..") || key.includes("\\"))
       return fail("Invalid media path",400,origin);
-    const object=await env.MEDIA_BUCKET.get(key);
+    let object;
+    if (request.method==="HEAD") {
+      object=await env.MEDIA_BUCKET.head(key);
+    } else {
+      const rangeHeaders=request.headers.has("If-Range")?undefined:request.headers;
+      try {
+        object=await env.MEDIA_BUCKET.get(key,{range:rangeHeaders});
+      } catch (error) {
+        if (error instanceof Error && error.message.endsWith("(10039)")) {
+          const head=await env.MEDIA_BUCKET.head(key);
+          if (!head) return fail("Media file not found",404,origin);
+          return new Response("Range Not Satisfiable",{status:416,headers:{
+            "content-range":`bytes */${head.size}`,"access-control-allow-origin":"*","cross-origin-resource-policy":"cross-origin"
+          }});
+        }
+        throw error;
+      }
+    }
     if (!object) return fail("Media file not found",404,origin);
     const headers=new Headers();
     object.writeHttpMetadata(headers);
     headers.set("etag",object.httpEtag);
     headers.set("cache-control",object.httpMetadata?.cacheControl || "public, max-age=3600");
+    headers.set("accept-ranges","bytes");
     headers.set("access-control-allow-origin","*");
     headers.set("cross-origin-resource-policy","cross-origin");
     headers.set("x-content-type-options","nosniff");
     if (!headers.has("content-length")) headers.set("content-length",String(object.size));
+    const range=object.range;
+    if (range && typeof range.offset==="number" && typeof range.length==="number" && range.length>0 && range.length<object.size) {
+      const end=range.offset+range.length-1;
+      headers.set("content-range",`bytes ${range.offset}-${end}/${object.size}`);
+      headers.set("content-length",String(range.length));
+      return new Response(object.body,{status:206,headers});
+    }
     return new Response(request.method==="HEAD"?null:object.body,{status:200,headers});
   }
   if (path === "/api/health" && request.method === "GET") {
@@ -318,7 +343,7 @@ async function route(request, env, origin) {
     if (file.size>(isImage?10:50)*1024*1024) return fail(isImage?"Image limit is 10 MB":"Video limit is 50 MB",413,origin);
     if (path.endsWith("/media/upload") && mediaType!==(isImage?"image":"video")) return fail("Media type does not match the uploaded file",400,origin);
     const ext=(isImage?imageTypes:videoTypes)[file.type], key="uploads/"+new Date().toISOString().slice(0,10)+"/"+id()+"."+ext;
-    await env.MEDIA_BUCKET.put(key,file.stream(),{
+    await env.MEDIA_BUCKET.put(key,file,{
       httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"},
       customMetadata:{originalName:clean(file.name,180)}
     });

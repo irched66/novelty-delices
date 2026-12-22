@@ -15,7 +15,7 @@ assert any(
 assert '@upstash/blob' not in worker and "UPSTASH_BLOB_TOKEN" not in worker, (
     "Worker must not depend on the removed Upstash Blob integration"
 )
-assert "env.MEDIA_BUCKET.get(key)" in worker, "R2 media delivery must read from the R2 binding"
+assert "env.MEDIA_BUCKET.get(key,{range:rangeHeaders})" in worker, "R2 media delivery must read from the R2 binding with byte-range support"
 assert '{range:rangeHeaders}' in worker and '"content-range"' in worker, "Video delivery must support HTTP byte ranges"
 assert "env.MEDIA_BUCKET.put(key,file," in worker, "Uploads must write the File Blob to R2 with its known size"
 assert "env.MEDIA_BUCKET.delete(item.file_key)" in worker, "Media deletion must remove the R2 object"

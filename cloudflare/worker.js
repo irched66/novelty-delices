@@ -2,13 +2,15 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const DEFAULT_ORIGIN = "https://novelty-delices.onrender.com";
 const ALLOWED_ORIGINS = new Set([
   "https://novelty-delices.pages.dev",
+  "https://fix-admin-api-integration.novelty-delices.pages.dev",
+  "https://dc81c032.novelty-delices.pages.dev",
   "https://novelty-delices.onrender.com",
   "https://novelty-delices-test.onrender.com"
 ]);
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
 
-function response(data, status = 200, origin = ALLOWED_ORIGIN, extra = {}) {
+function response(data, status = 200, origin = DEFAULT_ORIGIN, extra = {}) {
   return new Response(JSON.stringify(data), { status, headers: {
     ...JSON_HEADERS, "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, authorization",
@@ -108,7 +110,7 @@ async function route(request, env, origin) {
   if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
 
   if (path === "/api/products" && request.method === "GET") {
-    const rows = await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
+    const rows = await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,category,price,price_piece,price_kg,price_half,price_wholesale,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
     return response({items:rows.results},200,origin);
   }
   if (path === "/api/admin/products" && request.method === "GET") {
@@ -120,16 +122,16 @@ async function route(request, env, origin) {
     const name = clean(x.name_ar,180); const price = Number(x.price);
     if (!name || !Number.isFinite(price) || price < 0) return fail("Arabic name and valid price are required",400,origin);
     const productId=id();
-    await env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1).run();
+    await env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,price_piece,price_kg,price_half,price_wholesale,image_url,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),clean(x.category,40)||"traditional",price,Number(x.price_piece)||0,Number(x.price_kg)||0,Number(x.price_half)||0,Number(x.price_wholesale)||0,clean(x.image_url,2000)||null,x.active===false?0:1).run();
     return response({ok:true,id:productId},201,origin);
   }
   const productMatch = path.match(/^\/api\/admin\/products\/([\w-]+)$/);
   if (productMatch && request.method === "PUT") {
     const x=await body(request); if (!x) return fail("Invalid product",400,origin);
     const price=Number(x.price); if (!clean(x.name_ar,180)||!Number.isFinite(price)||price<0) return fail("Invalid product fields",400,origin);
-    const r=await env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?")
-      .bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]).run();
+    const r=await env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,price_piece=?,price_kg=?,price_half=?,price_wholesale=?,image_url=?,active=? WHERE id=?")
+      .bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),clean(x.category,40)||"traditional",price,Number(x.price_piece)||0,Number(x.price_kg)||0,Number(x.price_half)||0,Number(x.price_wholesale)||0,clean(x.image_url,2000)||null,x.active===false?0:1,productMatch[1]).run();
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
   if (productMatch && request.method === "DELETE") {

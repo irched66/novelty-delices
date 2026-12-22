@@ -2,13 +2,15 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const DEFAULT_ORIGIN = "https://novelty-delices.onrender.com";
 const ALLOWED_ORIGINS = new Set([
   "https://novelty-delices.pages.dev",
+  "https://fix-admin-api-integration.novelty-delices.pages.dev",
+  "https://dc81c032.novelty-delices.pages.dev",
   "https://novelty-delices.onrender.com",
   "https://novelty-delices-test.onrender.com"
 ]);
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
 
-function response(data, status = 200, origin = ALLOWED_ORIGIN, extra = {}) {
+function response(data, status = 200, origin = DEFAULT_ORIGIN, extra = {}) {
   return new Response(JSON.stringify(data), { status, headers: {
     ...JSON_HEADERS, "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, authorization",

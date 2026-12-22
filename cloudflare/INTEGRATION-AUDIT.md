@@ -28,8 +28,9 @@ Branch: `fix/backend-integration-2026-12-21`
 - The Worker recalculates each catalog line from the database price. It does not trust client-supplied prices or totals.
 - Existing one-price products retain a legacy piece-price checkout fallback.
 - Admin login and one-time first-admin setup UI use the existing Worker auth endpoints. Tokens stay in session storage.
-- Admin can inspect orders, update order statuses, moderate reviews, save shared settings, and add/remove public HTTPS media URLs.
-- Public gallery can read shared media URLs.
+- Admin can inspect orders, update order statuses, moderate reviews, save shared settings, and add/remove media entries.
+- Public gallery reads media URLs returned by the Worker; R2 object keys remain private in D1 metadata.
+- Binary image/video uploads, delivery, and deletion use the Cloudflare R2 `MEDIA_BUCKET` binding directly; no Upstash token or external blob SDK is required.
 - Two additive D1 migrations create pricing/variant/order-line tables and the product category column.
 - A GitHub Actions workflow was added for JavaScript syntax checks and migration smoke tests.
 
@@ -42,11 +43,9 @@ Branch: `fix/backend-integration-2026-12-21`
 
 ## Known limitations / not yet verified
 
-- Direct upload of binary images/videos from a phone is not enabled. The current shared media feature stores public HTTPS URLs only. No paid R2 dependency was introduced.
-- The latest product-edit and analytics changes still require a confirmed passing GitHub Actions run.
-- Product image display supports public image URLs; upload from device is disabled rather than falsely claiming shared upload.
+- Binary image/video upload is implemented through the R2 binding, but the bucket must exist and be bound as `MEDIA_BUCKET` before runtime upload tests. R2 usage may incur charges above the account's free allowance.
+- The R2-backed upload, delivery, and delete routes require live verification against a test bucket before production rollout.
 - SQL migration smoke tests were exercised locally against SQLite tables shaped from the inspected D1 schema. The live Cloudflare D1 database and live Worker have not yet been migrated or tested.
-- GitHub Actions run status has not yet been confirmed for the latest branch commit.
 - Production Render and Cloudflare Worker deployments have not been changed.
 
 ## One-click Cloudflare deployment workflow
@@ -56,7 +55,7 @@ The repository now includes `.github/workflows/deploy-cloudflare-worker.yml`. It
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to deploy Workers and manage the named D1 database.
 - `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID containing the Worker and D1 database.
 
-After this workflow file is merged to the repository's default branch, it can be started from GitHub Actions. The workflow then applies the migrations in order, deploys the Worker, checks health/public API endpoints, and verifies that unauthenticated admin access is rejected. Existing Worker secrets `BOOTSTRAP_SECRET` and `SESSION_SECRET` must remain configured in Cloudflare; their values are never stored in GitHub or this repository.
+After this workflow file is merged to the repository's default branch, it can be started from GitHub Actions. The workflow then applies the migrations in order, deploys the Worker, checks health/public API endpoints, and verifies that unauthenticated admin access is rejected. The configured R2 bucket `novelty-delices-media` must already exist in the same Cloudflare account and be bound as `MEDIA_BUCKET`. Existing Worker secrets `BOOTSTRAP_SECRET` and `SESSION_SECRET` must remain configured in Cloudflare; their values are never stored in GitHub or this repository.
 
 ## Safe rollout sequence
 
@@ -65,7 +64,7 @@ After this workflow file is merged to the repository's default branch, it can be
 3. Deploy the Worker with the existing `BOOTSTRAP_SECRET` and `SESSION_SECRET` secrets. Never put secrets in GitHub or chat.
 4. Check `/api/health` and the public API routes. Only then use the first-admin setup form once.
 5. Publish the frontend after API checks pass, then verify a product with each price tier, checkout, order status, review moderation, settings and shared media URLs on mobile and desktop.
-6. Keep binary uploads disabled until a genuinely free and reliable file-storage path is available.
+6. Confirm the `novelty-delices-media` R2 bucket exists and is bound as `MEDIA_BUCKET`; then test upload, image/video playback, and deletion with non-production sample files before enabling customer use.
 
 ## Read-only diagnostic
 

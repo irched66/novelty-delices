@@ -133,5 +133,5 @@
 [dir="ltr"] .install-app-btn{
   inset-inline-start:0!important;
   inset-inline-end:auto!important;
-  border-radius:0 12px 12px 0!important;
+  border-radius:12px 0 0 12px!important;
 }

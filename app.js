@@ -116,3 +116,33 @@ $('#orderForm').onsubmit=e=>{
 };
 $('#year').textContent=new Date().getFullYear();renderWilayas();renderProducts();renderCart();renderMedia();if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery)$('#deliverySetting').value=settings.delivery;
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+
+/* PWA installation and transparent, device-local usage counters */
+(()=>{
+ const installButton=document.getElementById('installAppBtn');
+ if(!installButton)return;
+ const metricKey='noveltyDeviceMetricsV1';
+ const readMetrics=()=>{try{return Object.assign({visits:0,installs:0,attempts:0,lastVisit:''},JSON.parse(localStorage.getItem(metricKey)||'{}'))}catch{return {visits:0,installs:0,attempts:0,lastVisit:''}}};
+ const writeMetrics=m=>{try{localStorage.setItem(metricKey,JSON.stringify(m))}catch{}};
+ const renderMetrics=()=>{const m=readMetrics();const v=document.getElementById('visitCount'),i=document.getElementById('installCount'),a=document.getElementById('installAttemptCount');if(v)v.textContent=m.visits.toLocaleString();if(i)i.textContent=m.installs.toLocaleString();if(a)a.textContent=m.attempts.toLocaleString()};
+ const metrics=readMetrics(),today=new Date().toISOString().slice(0,10);
+ if(metrics.lastVisit!==today){metrics.visits++;metrics.lastVisit=today;writeMetrics(metrics)}
+ renderMetrics();
+ let deferredPrompt=null;
+ const labels={ar:'تثبيت / تنزيل التطبيق',fr:'Installer / télécharger l’application',en:'Install / download app'};
+ const updateLabel=()=>{const l=document.documentElement.lang||'ar';installButton.textContent=labels[l]||labels.ar};
+ updateLabel();
+ window.addEventListener('languagechange',updateLabel);
+ const observer=new MutationObserver(updateLabel);observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredPrompt=event;installButton.hidden=false;});
+ window.addEventListener('appinstalled',()=>{const m=readMetrics();m.installs++;writeMetrics(m);renderMetrics();deferredPrompt=null;installButton.textContent=document.documentElement.lang==='fr'?'Application installée ✓':document.documentElement.lang==='en'?'App installed ✓':'تم تثبيت التطبيق ✓';});
+ installButton.addEventListener('click',async()=>{
+   const m=readMetrics();m.attempts++;writeMetrics(m);renderMetrics();
+   if(deferredPrompt){deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch{}deferredPrompt=null;return}
+   const lang=document.documentElement.lang||'ar';
+   const message=lang==='fr'?'Pour installer : ouvrez le menu Chrome ⋮ puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».':
+     lang==='en'?'To install: open the Chrome menu ⋮ and choose “Install app” or “Add to Home screen”.':
+     'للتثبيت: افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+   window.alert(message);
+ });
+})();

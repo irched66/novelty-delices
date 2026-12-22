@@ -115,3 +115,23 @@
 .nova-launcher{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .nova-launcher:active{cursor:grabbing}
 .nova-widget{max-width:calc(100vw - 16px)}
+
+
+/* NOVELTY install tab: vertically centered on the logical side */
+.install-app-btn{
+  position:fixed!important;
+  z-index:60!important;
+  top:50%!important;
+  inset-inline-start:0!important;
+  inset-inline-end:auto!important;
+  transform:translateY(-50%)!important;
+  margin:0!important;
+  border-inline-start:0!important;
+  border-inline-end:1px solid #b99354!important;
+  border-radius:0 12px 12px 0!important;
+}
+[dir="ltr"] .install-app-btn{
+  inset-inline-start:0!important;
+  inset-inline-end:auto!important;
+  border-radius:0 12px 12px 0!important;
+}

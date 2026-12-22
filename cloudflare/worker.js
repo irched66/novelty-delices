@@ -1,4 +1,3 @@
-import { Bucket } from "@upstash/blob";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const DEFAULT_ORIGIN = "https://novelty-delices.onrender.com";
 const ALLOWED_ORIGINS = new Set([
@@ -48,6 +47,10 @@ async function verify(token, secret) {
 function id() { return crypto.randomUUID(); }
 async function body(request) { try { return await request.json(); } catch { return null; } }
 function clean(value, max=500) { return String(value ?? "").trim().slice(0,max); }
+function mediaUrl(origin, fileKey) {
+  if (/^https?:\\/\\//i.test(fileKey)) return fileKey;
+  return origin + "/media/" + String(fileKey).split("/").map(encodeURIComponent).join("/");
+}
 async function requireAdmin(request, env) {
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -63,13 +66,23 @@ async function route(request, env, origin) {
   if (!env.DB) return fail("D1 binding DB is missing",500,origin);
 
   if (path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
-    if (!env.UPSTASH_BLOB_TOKEN) return fail("Media storage is not configured",503,origin);
-    let key; try { key=decodeURIComponent(path.slice("/media/".length)); } catch { return fail("Invalid media path",400,origin); }
-    if (!key || key.split("/").some(part=>!part||part==="."||part==="..")) return fail("Invalid media path",400,origin);
-    const bucket=new Bucket({token:env.UPSTASH_BLOB_TOKEN,enableTelemetry:false});
-    const publicUrl=await bucket.publicUrl(key);
-    if (!publicUrl) return fail("Media bucket must be public",503,origin);
-    return new Response(null,{status:302,headers:{location:publicUrl,"cache-control":"public, max-age=300","access-control-allow-origin":origin,"vary":"Origin"}});
+    if (!env.MEDIA_BUCKET) return fail("Media storage is not configured; R2 binding MEDIA_BUCKET is missing",503,origin);
+    let key;
+    try { key=decodeURIComponent(path.slice("/media/".length)); }
+    catch { return fail("Invalid media path",400,origin); }
+    if (!key || key.split("/").some(part=>!part||part==="."||part==="..") || key.includes("\\"))
+      return fail("Invalid media path",400,origin);
+    const object=await env.MEDIA_BUCKET.get(key);
+    if (!object) return fail("Media file not found",404,origin);
+    const headers=new Headers();
+    object.writeHttpMetadata(headers);
+    headers.set("etag",object.httpEtag);
+    headers.set("cache-control",object.httpMetadata?.cacheControl || "public, max-age=3600");
+    headers.set("access-control-allow-origin","*");
+    headers.set("cross-origin-resource-policy","cross-origin");
+    headers.set("x-content-type-options","nosniff");
+    if (!headers.has("content-length")) headers.set("content-length",String(object.size));
+    return new Response(request.method==="HEAD"?null:object.body,{status:200,headers});
   }
   if (path === "/api/health" && request.method === "GET") {
     const r = await env.DB.prepare("SELECT COUNT(*) AS admins FROM admins").first();
@@ -277,7 +290,7 @@ async function route(request, env, origin) {
 
   if (path === "/api/media" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT id,file_key,media_type,created_at FROM media ORDER BY created_at DESC LIMIT 100").all();
-    return response({items:rows.results.map(x=>({...x,url:x.file_key,type:x.media_type}))},200,origin);
+    return response({items:rows.results.map(x=>({...x,url:mediaUrl(origin,x.file_key),type:x.media_type}))},200,origin);
   }
 
   if (path === "/api/settings" && request.method === "GET") {
@@ -294,7 +307,7 @@ async function route(request, env, origin) {
   }
 
   if ((path === "/api/admin/uploads" || path === "/api/admin/media/upload") && request.method === "POST") {
-    if (!env.UPSTASH_BLOB_TOKEN) return fail("Media storage is not configured; add the UPSTASH_BLOB_TOKEN secret",503,origin);
+    if (!env.MEDIA_BUCKET) return fail("Media storage is not configured; add the R2 bucket binding MEDIA_BUCKET",503,origin);
     if (Number(request.headers.get("content-length")||0)>52*1024*1024) return fail("Upload exceeds the 50 MB limit",413,origin);
     let form; try { form=await request.formData(); } catch { return fail("Expected multipart file upload",400,origin); }
     const file=form.get("file"), mediaType=clean(form.get("media_type"),10);
@@ -305,11 +318,12 @@ async function route(request, env, origin) {
     if (file.size>(isImage?10:50)*1024*1024) return fail(isImage?"Image limit is 10 MB":"Video limit is 50 MB",413,origin);
     if (path.endsWith("/media/upload") && mediaType!==(isImage?"image":"video")) return fail("Media type does not match the uploaded file",400,origin);
     const ext=(isImage?imageTypes:videoTypes)[file.type], key="uploads/"+new Date().toISOString().slice(0,10)+"/"+id()+"."+ext;
-    const bucket=new Bucket({token:env.UPSTASH_BLOB_TOKEN,enableTelemetry:false});
-    const uploaded=await bucket.put(key,file,{contentType:file.type,cache:"immutable",metadata:{originalName:clean(file.name,180)}});
-    const publicUrl=uploaded.url || await bucket.publicUrl(key);
-    if (!publicUrl) return fail("Media bucket must be public",503,origin);
-    if(path.endsWith("/media/upload")){const mediaId=id();await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,publicUrl,mediaType).run();return response({ok:true,id:mediaId,key,url:publicUrl,media_type:mediaType,size:file.size},201,origin);}
+    await env.MEDIA_BUCKET.put(key,file.stream(),{
+      httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"},
+      customMetadata:{originalName:clean(file.name,180)}
+    });
+    const publicUrl=mediaUrl(origin,key);
+    if(path.endsWith("/media/upload")){const mediaId=id();await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,mediaType).run();return response({ok:true,id:mediaId,key,url:publicUrl,media_type:mediaType,size:file.size},201,origin);}
     return response({ok:true,key,url:publicUrl,size:file.size,content_type:file.type},201,origin);
   }
   if (path === "/api/admin/media" && request.method === "GET") {
@@ -328,7 +342,10 @@ async function route(request, env, origin) {
   const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
   if (mediaMatch && request.method === "DELETE") {
     const item=await env.DB.prepare("SELECT file_key FROM media WHERE id=?").bind(mediaMatch[1]).first();
-    if(item&&env.UPSTASH_BLOB_TOKEN){try{const mediaUrl=new URL(item.file_key);if(mediaUrl.hostname.endsWith(".blob.upstash.io")){const key=decodeURIComponent(mediaUrl.pathname.slice(1));const bucket=new Bucket({token:env.UPSTASH_BLOB_TOKEN,enableTelemetry:false});const ownUrl=await bucket.publicUrl(key);if(ownUrl&&new URL(ownUrl).hostname===mediaUrl.hostname)await bucket.del(key);}}catch{}}
+    if(item && !/^https?:\\/\\//i.test(item.file_key)){
+      if(!env.MEDIA_BUCKET) return fail("Media storage is not configured; cannot safely delete the stored file",503,origin);
+      await env.MEDIA_BUCKET.delete(item.file_key);
+    }
     const r=await env.DB.prepare("DELETE FROM media WHERE id=?").bind(mediaMatch[1]).run();
     return response({ok:true,changes:r.meta.changes},200,origin);
   }

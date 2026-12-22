@@ -37,7 +37,7 @@ Review all files in `migrations/` before deployment. They create price tiers, pr
 - Admin media: `GET/POST /api/admin/media`, `POST /api/admin/media/upload`, `POST /api/admin/uploads`, `DELETE /api/admin/media/:id`
 - Shared media delivery: `GET/HEAD /media/:key`
 
-Shared uploads use Cloudflare R2 bucket `novelty-delices-media` through Worker binding `MEDIA_BUCKET`; D1 stores only media URLs and metadata. Admins can upload JPG/PNG/WEBP/GIF images up to 10 MB and MP4/WEBM/MOV videos up to 50 MB. Files are delivered through the Worker `/media/` route. Per-file caps do not impose a monthly spend cap; monitor usage against the free allowance shown in the account.
+Shared uploads use Cloudflare R2 bucket `novelty-delices-media` through Worker binding `MEDIA_BUCKET`. D1 stores the R2 object key and media metadata; the public API returns a Worker `/media/` URL. Admins can upload JPG/PNG/WEBP/GIF images up to 10 MB and MP4/WEBM/MOV videos up to 50 MB. Files are delivered directly by the Worker from the private R2 bucket; public bucket access is not required. Per-file caps do not impose a monthly spend cap; monitor R2 usage and any account-specific free allowance.
 
 ## Important
 - The integrated frontend on this branch uses the Worker for shared products, orders, settings, media metadata, and analytics. The live production website remains on `main` until the PR is merged and deployment is explicitly approved.

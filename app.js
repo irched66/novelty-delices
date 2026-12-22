@@ -135,8 +135,10 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   async request(path,options={}){
    const headers={'content-type':'application/json',...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
-   const res=await fetch(API_BASE+path,{...options,headers});
-   const data=await res.json().catch(()=>({error:'Invalid server response'}));
+   let res;
+   try{res=await fetch(API_BASE+path,{...options,headers});}
+   catch(error){throw new Error('تعذر الاتصال بخادم الإدارة. تحقق من نشر Cloudflare Worker novelty-delices-api وضبط CORS للموقع. ('+(error?.message||'Network error')+')');}
+   const data=await res.json().catch(()=>({error:'استجابة الخادم غير صالحة'}));
    if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
    return data;
   }
@@ -391,10 +393,46 @@ function novaSend(question){
 }
 const novaLauncher=$('#novaLauncher');
 if(novaLauncher){
+ const novaWidget=$('#novaWidget'),novaPanel=$('#novaPanel');
+ let novaDrag=null,novaDragged=false,novaSuppressClick=false;
+ novaLauncher.addEventListener('pointerdown',event=>{
+  if(!novaPanel.hidden||event.isPrimary===false)return;
+  const rect=novaWidget.getBoundingClientRect();
+  novaDrag={id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
+  novaDragged=false;
+  try{novaLauncher.setPointerCapture(event.pointerId)}catch(_){}
+ });
+ novaLauncher.addEventListener('pointermove',event=>{
+  if(!novaDrag||event.pointerId!==novaDrag.id)return;
+  const dx=event.clientX-novaDrag.x,dy=event.clientY-novaDrag.y;
+  if(!novaDragged&&Math.hypot(dx,dy)<7)return;
+  novaDragged=true;
+  const maxLeft=Math.max(8,window.innerWidth-novaWidget.offsetWidth-8);
+  const maxTop=Math.max(8,window.innerHeight-novaLauncher.offsetHeight-8);
+  novaWidget.style.insetInlineEnd='auto';novaWidget.style.right='auto';
+  novaWidget.style.left=Math.max(8,Math.min(maxLeft,novaDrag.left+dx))+'px';
+  novaWidget.style.top=Math.max(8,Math.min(maxTop,novaDrag.top+dy))+'px';
+  novaWidget.style.bottom='auto';
+ });
+ const finishNovaDrag=event=>{
+  if(!novaDrag||event.pointerId!==novaDrag.id)return;
+  if(novaDragged){novaSuppressClick=true;setTimeout(()=>{novaSuppressClick=false},0);}
+  novaDrag=null;
+ };
+ novaLauncher.addEventListener('pointerup',finishNovaDrag);
+ novaLauncher.addEventListener('pointercancel',finishNovaDrag);
  novaLauncher.onclick=()=>{
+  if(novaSuppressClick)return;
   novaLauncher.classList.remove('nova-tapped');void novaLauncher.offsetWidth;novaLauncher.classList.add('nova-tapped');
-  const panel=$('#novaPanel'),open=panel.hidden;panel.hidden=!open;
-  novaLauncher.setAttribute('aria-expanded',String(open));if(open)$('#novaInput').focus();
+  const open=novaPanel.hidden;novaPanel.hidden=!open;
+  if(open){
+   const rect=novaWidget.getBoundingClientRect();
+   const above=rect.top>window.innerHeight*.52;
+   novaPanel.style.top=above?'auto':'78px';
+   novaPanel.style.bottom=above?'78px':'auto';
+   $('#novaInput').focus();
+  }
+  novaLauncher.setAttribute('aria-expanded',String(open));
  };
  $('#novaClose').onclick=()=>{$('#novaPanel').hidden=true;novaLauncher.setAttribute('aria-expanded','false')};
  $('#novaForm').onsubmit=e=>{e.preventDefault();novaSend($('#novaInput').value)};

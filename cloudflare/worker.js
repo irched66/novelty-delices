@@ -61,6 +61,15 @@ async function route(request, env, origin) {
   }});
   if (!env.DB) return fail("D1 binding DB is missing",500,origin);
 
+  if (path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
+    if (!env.MEDIA_BUCKET) return fail("Media storage is not configured",503,origin);
+    let key; try { key=decodeURIComponent(path.slice("/media/".length)); } catch { return fail("Invalid media path",400,origin); }
+    if (!key || key.includes("..") || key.startsWith("/")) return fail("Invalid media path",400,origin);
+    const object=await env.MEDIA_BUCKET.get(key); if (!object) return fail("Media not found",404,origin);
+    const headers=new Headers({"content-type":object.httpMetadata?.contentType||"application/octet-stream","cache-control":"public, max-age=31536000, immutable","x-content-type-options":"nosniff","etag":object.httpEtag});
+    if (object.size) headers.set("content-length",String(object.size));
+    return new Response(request.method==="HEAD"?null:object.body,{status:200,headers});
+  }
   if (path === "/api/health" && request.method === "GET") {
     const r = await env.DB.prepare("SELECT COUNT(*) AS admins FROM admins").first();
     return response({ok:true,service:"NOVELTY DÉLICES API",adminCount:r.admins},200,origin);
@@ -283,6 +292,23 @@ async function route(request, env, origin) {
     return response({ok:true,saved:statements.length},200,origin);
   }
 
+  if ((path === "/api/admin/uploads" || path === "/api/admin/media/upload") && request.method === "POST") {
+    if (!env.MEDIA_BUCKET) return fail("Media storage is not configured; add the MEDIA_BUCKET R2 binding",503,origin);
+    if (Number(request.headers.get("content-length")||0)>52*1024*1024) return fail("Upload exceeds the 50 MB limit",413,origin);
+    let form; try { form=await request.formData(); } catch { return fail("Expected multipart file upload",400,origin); }
+    const file=form.get("file"), mediaType=clean(form.get("media_type"),10);
+    if (!file || typeof file==="string" || typeof file.stream!=="function" || !file.size) return fail("Choose a file first",400,origin);
+    const imageTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}, videoTypes={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
+    const isImage=!!imageTypes[file.type], isVideo=!!videoTypes[file.type];
+    if (!isImage&&!isVideo) return fail("Supported formats: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV",415,origin);
+    if (file.size>(isImage?10:50)*1024*1024) return fail(isImage?"Image limit is 10 MB":"Video limit is 50 MB",413,origin);
+    if (path.endsWith("/media/upload") && mediaType!==(isImage?"image":"video")) return fail("Media type does not match the uploaded file",400,origin);
+    const ext=(isImage?imageTypes:videoTypes)[file.type], key="uploads/"+new Date().toISOString().slice(0,10)+"/"+id()+"."+ext;
+    await env.MEDIA_BUCKET.put(key,file.stream(),{httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"},customMetadata:{originalName:clean(file.name,180)}});
+    const publicUrl=url.origin+"/media/"+key;
+    if(path.endsWith("/media/upload")){const mediaId=id();await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,publicUrl,mediaType).run();return response({ok:true,id:mediaId,key,url:publicUrl,media_type:mediaType,size:file.size},201,origin);}
+    return response({ok:true,key,url:publicUrl,size:file.size,content_type:file.type},201,origin);
+  }
   if (path === "/api/admin/media" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT * FROM media ORDER BY created_at DESC").all();
     return response({items:rows.results},200,origin);
@@ -298,6 +324,8 @@ async function route(request, env, origin) {
   }
   const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
   if (mediaMatch && request.method === "DELETE") {
+    const item=await env.DB.prepare("SELECT file_key FROM media WHERE id=?").bind(mediaMatch[1]).first();
+    if(item&&env.MEDIA_BUCKET){try{const mediaUrl=new URL(item.file_key);if(mediaUrl.origin===url.origin&&mediaUrl.pathname.startsWith("/media/"))await env.MEDIA_BUCKET.delete(decodeURIComponent(mediaUrl.pathname.slice("/media/".length)));}catch{}}
     const r=await env.DB.prepare("DELETE FROM media WHERE id=?").bind(mediaMatch[1]).run();
     return response({ok:true,changes:r.meta.changes},200,origin);
   }

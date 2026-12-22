@@ -315,7 +315,7 @@ async function route(request, env, origin) {
 
   if (path === "/api/media" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT id,file_key,media_type,created_at FROM media ORDER BY created_at DESC LIMIT 100").all();
-    return response({items:rows.results.map(x=>({...x,url:mediaUrl(origin,x.file_key),type:x.media_type}))},200,origin);
+    return response({items:rows.results.map(x=>({...x,url:mediaUrl(url.origin,x.file_key),type:x.media_type}))},200,origin);
   }
 
   if (path === "/api/settings" && request.method === "GET") {
@@ -347,7 +347,7 @@ async function route(request, env, origin) {
       httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"},
       customMetadata:{originalName:clean(file.name,180)}
     });
-    const publicUrl=mediaUrl(origin,key);
+    const publicUrl=mediaUrl(url.origin,key);
     if(path.endsWith("/media/upload")){const mediaId=id();await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,mediaType).run();return response({ok:true,id:mediaId,key,url:publicUrl,media_type:mediaType,size:file.size},201,origin);}
     return response({ok:true,key,url:publicUrl,size:file.size,content_type:file.type},201,origin);
   }

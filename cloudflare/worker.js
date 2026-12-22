@@ -48,7 +48,7 @@ function id() { return crypto.randomUUID(); }
 async function body(request) { try { return await request.json(); } catch { return null; } }
 function clean(value, max=500) { return String(value ?? "").trim().slice(0,max); }
 function mediaUrl(origin, fileKey) {
-  if (/^https?:\\/\\//i.test(fileKey)) return fileKey;
+  if (fileKey.startsWith("https://") || fileKey.startsWith("http://")) return fileKey;
   return origin + "/media/" + String(fileKey).split("/").map(encodeURIComponent).join("/");
 }
 async function requireAdmin(request, env) {
@@ -342,7 +342,7 @@ async function route(request, env, origin) {
   const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
   if (mediaMatch && request.method === "DELETE") {
     const item=await env.DB.prepare("SELECT file_key FROM media WHERE id=?").bind(mediaMatch[1]).first();
-    if(item && !/^https?:\\/\\//i.test(item.file_key)){
+    if(item && !item.file_key.startsWith("https://") && !item.file_key.startsWith("http://")){
       if(!env.MEDIA_BUCKET) return fail("Media storage is not configured; cannot safely delete the stored file",503,origin);
       await env.MEDIA_BUCKET.delete(item.file_key);
     }

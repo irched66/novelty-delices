@@ -373,6 +373,13 @@ function novaReply(question){
  const priceLines=p=>[['piece',t.piece],['kg',t.kg],['half',t.half],['wholesale',t.wholesale]]
   .filter(([key])=>p[key]!==''&&p[key]!=null&&Number.isFinite(Number(p[key]))&&Number(p[key])>=0)
   .map(([key,label])=>label+': '+Number(p[key]).toLocaleString('fr-DZ')+(language==='en'?' DZD':language==='fr'?' DZD':' دج'));
+ const videoIntent=/(فيديو|فيديوهات|مقطع|مقاطع|video|videos|film|films)/.test(q);
+ const mediaIntent=videoIntent||/(صور|صوره|صورة|اعلان|إعلان|اشهار|إشهار|معرض|photo|image|advert|publicite|publicité)/.test(q);
+ if(mediaIntent){
+  const items=media.filter(item=>item.url&&(!videoIntent||item.type==='video')).slice(0,6);
+  if(!items.length)return language==='fr'?'Aucun média publié pour le moment.':language==='en'?'No media has been published yet.':'لا توجد صور أو فيديوهات منشورة حالياً.';
+  return (language==='fr'?'Médias publiés :':language==='en'?'Published media:':'هذه الوسائط المنشورة حالياً:')+'<br>'+items.map(item=>'<a target="_blank" rel="noopener" href="'+escapeHtml(item.url)+'">'+(item.type==='video'?'▶ ':'▧ ')+escapeHtml(item.name||item.type)+'</a>').join('<br>');
+ }
  if(addressIntent)return t.address+': '+escapeHtml(address)+'<br><a target="_blank" rel="noopener" href="'+map+'">'+t.map+'</a><br>'+contact;
  if(contactIntent)return contact;
  if(deliveryIntent)return t.delivery;

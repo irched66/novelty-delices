@@ -193,7 +193,7 @@ async function route(request, env, origin) {
   const priceStatements = (productId,x) => {
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>[k,Number(x[k])]);
     if (values.some(([,v])=>!Number.isFinite(v)||v<0)) throw new Error("Invalid price tier");
-    return values.map(([type,value])=>env.DB.prepare("INSERT INTO product_prices(id,product_id,variant_id,price_type,price,currency,is_active) VALUES(?,?,NULL,?,?,'DZD',1) ON CONFLICT(product_id,price_type) WHERE variant_id IS NULL DO UPDATE SET price=excluded.price,is_active=1,updated_at=CURRENT_TIMESTAMP").bind(id(),productId,type,value));
+    return values.map(([type,value])=>env.DB.prepare("INSERT INTO product_prices(id,product_id,unit,price,active,variant_id,price_type,currency,is_active,updated_at) VALUES(?,?,?,?,1,NULL,?,'DZD',1,CURRENT_TIMESTAMP) ON CONFLICT(product_id,price_type) WHERE variant_id IS NULL DO UPDATE SET unit=excluded.unit,price=excluded.price,active=1,is_active=1,updated_at=CURRENT_TIMESTAMP").bind(id(),productId,type,value,type));
   };
 
   if (path === "/api/products" && request.method === "GET") {
@@ -267,8 +267,8 @@ async function route(request, env, origin) {
       const lineTotal=qty*unitPrice, productName=clean(item.title||item.product_name,180)||"Custom request", notes=clean(item.notes,500);
       calculatedTotal+=lineTotal;
       normalizedItems.push({product_id:productId,title:productName,price_key:type,quantity:qty,unit_price:unitPrice,line_total:lineTotal,notes});
-      itemStatements.push(env.DB.prepare("INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit_type,quantity,unit_price,line_total,notes) VALUES(?,?,?,NULL,?,?,?,?,?,?)")
-        .bind(id(),orderId,productId,productName,type,qty,unitPrice,lineTotal,notes));
+      if (productId) itemStatements.push(env.DB.prepare("INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit,quantity,unit_price,subtotal,unit_type,line_total,notes) VALUES(?,?,?,NULL,?,?,?,?,?,?,?,?)")
+        .bind(id(),orderId,productId,productName,type,qty,unitPrice,lineTotal,type,lineTotal,notes));
     }
     await env.DB.batch([
       env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status,district,postal_code) VALUES(?,?,?,?,?,?,?,?, 'pending',?,?)")

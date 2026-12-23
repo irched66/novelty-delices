@@ -17,6 +17,17 @@ CREATE TABLE product_variants (
  id TEXT PRIMARY KEY, product_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
 );
+CREATE TABLE product_prices (
+ id TEXT PRIMARY KEY, product_id TEXT NOT NULL, unit TEXT NOT NULL,
+ price REAL NOT NULL, min_quantity REAL NOT NULL DEFAULT 1,
+ active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE order_items (
+ id TEXT PRIMARY KEY, order_id TEXT NOT NULL, product_id TEXT NOT NULL,
+ variant_id TEXT, product_name TEXT NOT NULL, unit TEXT NOT NULL,
+ quantity REAL NOT NULL, unit_price REAL NOT NULL, subtotal REAL NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE orders (
  id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, phone TEXT NOT NULL,
  address TEXT, wilaya TEXT, commune TEXT, items_json TEXT NOT NULL,
@@ -64,11 +75,11 @@ DB.execute(
 )
 for price_type, amount in [("piece", 120), ("kg", 900), ("half_wholesale", 800), ("wholesale", 700)]:
     DB.execute(
-        """INSERT INTO product_prices(id,product_id,variant_id,price_type,price,currency,is_active)
-           VALUES(?,?,NULL,?,?,'DZD',1)
+        """INSERT INTO product_prices(id,product_id,unit,price,active,variant_id,price_type,currency,is_active,updated_at)
+           VALUES(?,?,?, ?,1,NULL,?,'DZD',1,CURRENT_TIMESTAMP)
            ON CONFLICT(product_id,price_type) WHERE variant_id IS NULL
            DO UPDATE SET price=excluded.price,is_active=1,updated_at=CURRENT_TIMESTAMP""",
-        ("price-" + price_type, "p1", price_type, amount),
+        ("price-" + price_type, "p1", price_type, amount, price_type),
     )
 
 # Order header and normalized lines, including district/postal code.
@@ -78,9 +89,9 @@ DB.execute(
     ("o1", "Test", "0550000000", "address", "Constantine", "El Khroub", "[]", 240, "El Khroub", "25000"),
 )
 DB.execute(
-    """INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit_type,quantity,unit_price,line_total,notes)
-       VALUES(?,?,?,NULL,?,?,?,?,?,?)""",
-    ("oi1", "o1", "p1", "حلوى", "piece", 2, 120, 240, ""),
+    """INSERT INTO order_items(id,order_id,product_id,variant_id,product_name,unit,quantity,unit_price,subtotal,unit_type,line_total,notes)
+       VALUES(?,?,?,NULL,?,?,?,?,?,?,?,?)""",
+    ("oi1", "o1", "p1", "حلوى", "piece", 2, 120, 240, "piece", 240, ""),
 )
 assert DB.execute("SELECT COUNT(*) FROM product_prices").fetchone()[0] == 4
 assert DB.execute("SELECT category FROM products WHERE id='p1'").fetchone()[0] == "pastry"

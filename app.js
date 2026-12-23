@@ -147,7 +147,7 @@ async function loadPublicData(){
 function setAdminState(authed){
   const login=$('#noveltyAuth'), tabs=$$('.admin-tabs'), panels=$$('.admin-panel');
   if(login)login.hidden=authed;
-  tabs.forEach(x=>x.hidden=!authed);panels.forEach(x=>x.hidden=!authed);
+  tabs.forEach(x=>{x.hidden=!authed;x.style.display=authed?'':'none';});panels.forEach(x=>{x.hidden=!authed;x.style.display=authed?'':'none';});
   const warning=$('#noveltyAdminStatus');if(warning)warning.textContent=authed?'تم تسجيل الدخول إلى الإدارة الآمنة.':'يلزم تسجيل الدخول لإدارة المنتجات والطلبات.';
 }
 async function refreshAdmin(){

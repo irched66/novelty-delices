@@ -132,6 +132,26 @@ async function route(request, env, origin) {
   const isAdmin = !!admin;
   if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
 
+  if (path === "/api/stats" && request.method === "GET") {
+    const visitors = await env.DB.prepare("SELECT COUNT(*) AS total FROM site_visitors").first();
+    const installs = await env.DB.prepare("SELECT value FROM settings WHERE key='site_installs'").first();
+    return response({visitors:Number(visitors?.total||0),installs:Number(installs?.value||0)},200,origin);
+  }
+  if (path === "/api/stats/visit" && request.method === "POST") {
+    const x=await body(request), visitorId=clean(x?.visitorId,80);
+    if (!/^[a-zA-Z0-9-]{12,80}$/.test(visitorId)) return fail("Invalid visitor identifier",400,origin);
+    await env.DB.prepare("INSERT INTO site_visitors(visitor_id) VALUES(?) ON CONFLICT(visitor_id) DO UPDATE SET last_seen=CURRENT_TIMESTAMP").bind(visitorId).run();
+    const visitors=await env.DB.prepare("SELECT COUNT(*) AS total FROM site_visitors").first();
+    const installs=await env.DB.prepare("SELECT value FROM settings WHERE key='site_installs'").first();
+    return response({ok:true,visitors:Number(visitors?.total||0),installs:Number(installs?.value||0)},200,origin);
+  }
+  if (path === "/api/stats/install" && request.method === "POST") {
+    await env.DB.prepare("INSERT INTO settings(key,value) VALUES('site_installs','1') ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT)").run();
+    const installs=await env.DB.prepare("SELECT value FROM settings WHERE key='site_installs'").first();
+    const visitors=await env.DB.prepare("SELECT COUNT(*) AS total FROM site_visitors").first();
+    return response({ok:true,visitors:Number(visitors?.total||0),installs:Number(installs?.value||0)},200,origin);
+  }
+
   if (path === "/api/products" && request.method === "GET") {
     const rows = await env.DB.prepare(productSelect("WHERE p.active=1 ORDER BY p.created_at DESC LIMIT 500")).all();
     return response({items:rows.results},200,origin);

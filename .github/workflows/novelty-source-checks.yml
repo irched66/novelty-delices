@@ -5,11 +5,11 @@ on:
     branches:
       - main
       - fix/secure-api-integration
-      - fix/secure-api-integration
       - feat/storefront-completion
   pull_request:
     branches:
       - main
+      - fix/secure-api-integration
 
 permissions:
   contents: read

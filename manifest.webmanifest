@@ -1,1 +1,20 @@
-{"name":"NOVELTY DÉLICES","short_name":"NOVELTY","lang":"ar","dir":"rtl","start_url":"/","display":"standalone","background_color":"#faf6ef","theme_color":"#641c31","description":"حلويات ومرطبات وعجائن — قسنطينة وجميع ولايات الجزائر","icons":[{"src":"/1000014559.webp","sizes":"any","type":"image/webp","purpose":"any"}]}
+{
+  "name": "NOVELTY DÉLICES",
+  "short_name": "NOVELTY",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/?source=installed",
+  "display": "standalone",
+  "background_color": "#faf6ef",
+  "theme_color": "#641c31",
+  "description": "حلويات ومرطبات وعجائن — قسنطينة وجميع ولايات الجزائر",
+  "icons": [
+    {
+      "src": "/1000014559.webp",
+      "sizes": "any",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ],
+  "scope": "/"
+}

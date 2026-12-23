@@ -19,10 +19,10 @@ CREATE TABLE IF NOT EXISTS product_variants (
   FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_product_variants_product_sku
-  ON product_variants(product_id, sku) WHERE sku IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_product_variants_product
-  ON product_variants(product_id, is_active);
+-- Do not add indexes against product_variants here: production already has a
+-- legacy table with different columns (no sku or is_active). The Worker does
+-- not query these optional variant columns, and preserving the existing table
+-- is safer than rebuilding or altering it during this rollout.
 
 CREATE TABLE IF NOT EXISTS product_prices (
   id TEXT PRIMARY KEY,

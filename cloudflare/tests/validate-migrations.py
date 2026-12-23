@@ -49,6 +49,14 @@ CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID;
 for migration in sorted((ROOT / "cloudflare" / "migrations").glob("*.sql")):
     DB.executescript(migration.read_text(encoding="utf-8"))
 
+# The legacy variants table must remain intact; the failed production migration
+# previously tried to create an index on a non-existent sku column.
+variant_columns = {row[1] for row in DB.execute("PRAGMA table_info(product_variants)")}
+assert variant_columns == {"id", "product_id", "name"}
+assert not DB.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='index' AND tbl_name='product_variants' AND sql LIKE '%sku%'"
+).fetchone()
+
 # Product/category and all four pricing tiers.
 DB.execute(
     "INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,1)",

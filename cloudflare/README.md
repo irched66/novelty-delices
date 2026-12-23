@@ -38,3 +38,12 @@ Media endpoints store metadata only. A real file-storage binding (for example R2
 - Do not change or delete any existing D1 tables.
 - Do not put either secret in GitHub, frontend JavaScript, or chat.
 - Restrict the Worker CORS origin to the exact production site before launch.
+
+
+## Media storage (ImageKit Forever Free)
+- Use a separate ImageKit account / media endpoint for NOVELTY DÉLICES; do not reuse another project's media endpoint.
+- Start with ImageKit's Forever Free plan: 3 GB media storage, 20 GB monthly bandwidth and 500 video processing units. On the free plan, functionality stops when free limits are exceeded; it does not automatically switch to paid overage. See https://imagekit.io/plans/ and https://imagekit.io/docs/how-pricing-works.
+- Worker variables: `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_URL_ENDPOINT`.
+- Worker secret: `IMAGEKIT_PRIVATE_KEY`. Never put the private key in GitHub or website JavaScript.
+- The admin panel requests short-lived upload signatures from the Worker and uploads files directly to ImageKit. The private key never reaches the browser.
+- Existing `product_prices` is used with `unit` values `piece`, `kg`, `half_wholesale`, and `wholesale`. No D1 schema migration is needed.

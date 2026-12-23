@@ -1,0 +1,26 @@
+name: NOVELTY source checks
+
+on:
+  push:
+    branches:
+      - main
+      - fix/secure-api-integration
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check storefront JavaScript
+        run: node --check app.js
+      - name: Check Cloudflare Worker JavaScript
+        run: node --check cloudflare/worker.js

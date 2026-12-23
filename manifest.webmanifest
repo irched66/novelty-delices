@@ -10,9 +10,9 @@
   "description": "حلويات ومرطبات وعجائن — قسنطينة وجميع ولايات الجزائر",
   "icons": [
     {
-      "src": "/Screenshot_20261221-134833.jpg",
-      "sizes": "720x720",
-      "type": "image/jpeg",
+      "src": "/1000014559.webp",
+      "sizes": "any",
+      "type": "image/webp",
       "purpose": "any"
     }
   ],

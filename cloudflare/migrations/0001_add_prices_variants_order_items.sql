@@ -40,6 +40,29 @@ CREATE TABLE IF NOT EXISTS product_prices (
   UNIQUE (product_id, variant_id, price_type)
 );
 
+-- Upgrade the inspected legacy product_prices table without dropping its columns.
+ALTER TABLE product_prices ADD COLUMN variant_id TEXT;
+ALTER TABLE product_prices ADD COLUMN price_type TEXT;
+ALTER TABLE product_prices ADD COLUMN currency TEXT NOT NULL DEFAULT 'DZD';
+ALTER TABLE product_prices ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE product_prices ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+UPDATE product_prices
+SET price_type = CASE
+  WHEN unit IN ('piece','kg','half_wholesale','wholesale') THEN unit
+  ELSE 'piece' END,
+    is_active = active,
+    updated_at = created_at
+WHERE price_type IS NULL OR price_type = '';
+
+-- Keep the original unit/active columns working for legacy readers.
+ALTER TABLE order_items ADD COLUMN unit_type TEXT NOT NULL DEFAULT 'piece';
+ALTER TABLE order_items ADD COLUMN line_total REAL NOT NULL DEFAULT 0;
+ALTER TABLE order_items ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+UPDATE order_items
+SET unit_type = unit,
+    line_total = subtotal
+WHERE line_total = 0;
+ 
 CREATE INDEX IF NOT EXISTS idx_product_prices_product
   ON product_prices(product_id, is_active);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_product_prices_product_type_no_variant

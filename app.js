@@ -227,7 +227,8 @@ $('#orderForm').onsubmit=async e=>{
  try{
   const saved=await api('/api/orders',{method:'POST',body:JSON.stringify(payload)});
   const lines=['طلب استفسار NOVELTY DÉLICES','رقم الطلب: '+saved.id,'الاسم: '+payload.customer_name,'الهاتف: '+payload.phone,'الولاية: '+chosenWilaya,'الدائرة: '+chosenDaira,'البلدية: '+chosenCommune,'التفاصيل: '+details,items.map(x=>x.title+' — '+x.price_type).join('، ')].filter(Boolean);
-  const wa=String(settings.whatsapp||'213674769301').replace(/\D/g,'');
+  const wa=String(settings.whatsapp||'').replace(/\D/g,'');
+  if(!wa){toast('أضف رقم واتساب الدولي من إعدادات المشرف قبل إرسال الطلب.');return;}
   window.open('https://wa.me/'+wa+'?text='+encodeURIComponent(lines.join('\n')),'_blank','noopener');
   cart=[];persist();renderCart();form.reset();renderDairas();toast('تم تسجيل الطلب بنجاح. رقم الطلب: '+saved.id);
  }catch(err){toast('لم يُسجّل الطلب. '+err.message+' — لم نفتح واتساب حتى لا يضيع الطلب.');}

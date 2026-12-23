@@ -12,6 +12,11 @@ CREATE TABLE products (
  description TEXT, price REAL NOT NULL DEFAULT 0, image_url TEXT,
  active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- Production already contains this legacy table; deliberately omit sku and is_active.
+CREATE TABLE product_variants (
+ id TEXT PRIMARY KEY, product_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
+ FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
+);
 CREATE TABLE orders (
  id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, phone TEXT NOT NULL,
  address TEXT, wilaya TEXT, commune TEXT, items_json TEXT NOT NULL,

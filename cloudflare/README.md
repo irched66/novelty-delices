@@ -47,3 +47,16 @@ Media endpoints store metadata only. A real file-storage binding (for example R2
 - Worker secret: `IMAGEKIT_PRIVATE_KEY`. Never put the private key in GitHub or website JavaScript.
 - The admin panel requests short-lived upload signatures from the Worker and uploads files directly to ImageKit. The private key never reaches the browser.
 - Existing `product_prices` is used with `unit` values `piece`, `kg`, `half_wholesale`, and `wholesale`. No D1 schema migration is needed.
+
+## Storefront counters migration
+The live clock and Hijri date are client-side. Visitor and accepted-install totals use D1.
+Before deploying the Worker version that exposes `/api/stats`, apply the additive migration from this folder:
+
+```sh
+cd cloudflare
+npx wrangler d1 migrations apply novelty-delices --remote
+```
+
+This migration creates only `site_visitors` and initializes the `site_installs` setting; it does not delete or rewrite existing product, order, media, or review data. Then deploy the Worker using the repository's **Deploy NOVELTY DÉLICES Worker (no database migration)** workflow. Do not deploy the Worker before the migration, or the stats routes will return an error.
+
+The assistant currently answers from the public product catalogue and fixed contact/order guidance in Arabic, French and English. It is not connected to a generative-AI provider and must not be presented as an AI model or as an order-status system.

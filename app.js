@@ -156,36 +156,15 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const adminDrawer=$('.admin-drawer');
  if(adminDrawer){
   const auth=document.createElement('div');auth.id='noveltyAdminAuth';auth.style.cssText='padding:14px;margin:12px 0;border:1px solid #d8c6b3;border-radius:12px;display:grid;gap:8px';
-  auth.innerHTML='<strong>دخول الإدارة الآمنة</strong><small>جارٍ التحقق من حالة حساب الإدارة…</small>';
+  auth.innerHTML='<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button></form><small id="noveltyAdminStatus">الدخول مخصص للمشرف المعتمد.</small><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
   adminDrawer.insertBefore(auth,adminDrawer.children[1]||null);
-  const showLogin=(message='الدخول مخصص للمشرف المعتمد.')=>{
-   auth.innerHTML='<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button></form><small id="noveltyAdminStatus"></small><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
-   $('#noveltyAdminStatus').textContent=message;
-   $('#noveltyAdminLogin').onsubmit=async e=>{
-    e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('[type=submit]');b.disabled=true;
-    try{const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});sessionStorage.setItem(tokenKey,d.token);$('#noveltyAdminStatus').textContent='تم تسجيل الدخول. جارٍ تحميل بيانات الإدارة.';await loadAdmin();}
-    catch(err){$('#noveltyAdminStatus').textContent='تعذر الدخول: '+err.message;}
-    finally{b.disabled=false;}
-   };
-   $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);$('#noveltyAdminStatus').textContent='تم تسجيل الخروج. يمكنك الدخول مجدداً بالبريد الإلكتروني وكلمة المرور.';};
+  $('#noveltyAdminLogin').onsubmit=async e=>{
+   e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('[type=submit]');b.disabled=true;
+   try{const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});sessionStorage.setItem(tokenKey,d.token);$('#noveltyAdminStatus').textContent='تم تسجيل الدخول. جارٍ تحميل بيانات الإدارة.';await loadAdmin();}
+   catch(err){$('#noveltyAdminStatus').textContent='تعذر الدخول: '+err.message;}
+   finally{b.disabled=false;}
   };
-  const showBootstrap=()=>{
-   auth.innerHTML='<form id="noveltyAdminBootstrap" style="display:grid;gap:8px"><strong>إنشاء حساب المشرف الأول</strong><small>لا يوجد حساب إدارة بعد. أنشئ الحساب الأول مرة واحدة؛ سيُغلق هذا الإعداد تلقائياً بعد نجاح الإنشاء.</small><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required></label><label>كلمة المرور الجديدة (12 حرفاً على الأقل)<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="200" required></label><label>رمز الإعداد من Cloudflare<input name="secret" type="password" autocomplete="off" maxlength="300" required></label><button class="btn primary" type="submit">إنشاء حساب المشرف</button></form><small id="noveltyAdminStatus">الإعداد متاح لأن قاعدة الإدارة لا تحتوي على مشرف.</small>';
-   $('#noveltyAdminBootstrap').onsubmit=async e=>{
-    e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('[type=submit]');b.disabled=true;
-    const credentials={email:String(f.get('email')).trim(),password:String(f.get('password'))};
-    try{
-     await api.request('/api/auth/bootstrap',{method:'POST',body:JSON.stringify({...credentials,secret:String(f.get('secret'))})});
-     $('#noveltyAdminStatus').textContent='تم إنشاء حساب المشرف. جارٍ تسجيل الدخول…';
-     const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify(credentials)});
-     sessionStorage.setItem(tokenKey,d.token);$('#noveltyAdminStatus').textContent='تم إنشاء الحساب وتسجيل الدخول بنجاح.';await loadAdmin();
-    }catch(err){$('#noveltyAdminStatus').textContent='تعذر إنشاء الحساب أو الدخول: '+err.message;}
-    finally{b.disabled=false;}
-   };
-  };
-  api.request('/api/health',{cache:'no-store'}).then(data=>{
-   if(Number(data.adminCount)===0)showBootstrap();else showLogin();
-  }).catch(err=>showLogin('تعذر التحقق من حالة الإدارة: '+err.message));
+  $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);$('#noveltyAdminStatus').textContent='تم تسجيل الخروج.';};
  }
  let editingProductId=null, cancelEditButton=null;
  async function loadAdmin(){

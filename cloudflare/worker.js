@@ -232,7 +232,7 @@ async function route(request, env, origin) {
       return fail("ImageKit storage is not configured on the Worker",503,origin);
     const token=id(), expire=Math.floor(Date.now()/1000)+300;
     const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.IMAGEKIT_PRIVATE_KEY),{name:"HMAC",hash:"SHA-1"},false,["sign"]);
-    const signature=b64url(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(token+expire)));
+    const signature=Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(token+expire))),b=>b.toString(16).padStart(2,"0")).join("");
     return response({token,expire,signature,publicKey:env.IMAGEKIT_PUBLIC_KEY,urlEndpoint:env.IMAGEKIT_URL_ENDPOINT,uploadUrl:"https://upload.imagekit.io/api/v1/files/upload"},200,origin);
   }
   if (path === "/api/media" && request.method === "GET") {

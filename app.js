@@ -131,7 +131,7 @@ async function api(path, options={}) {
 async function uploadMediaFile(file){
   if(!file||!file.size) throw new Error("اختر ملفاً صالحاً");
   if(file.size>20*1024*1024) throw new Error("الحد الأقصى لحجم الملف 20 ميغابايت");
-  if(!/^image\\//.test(file.type)&&!/^video\\/(mp4|webm|quicktime)$/.test(file.type)) throw new Error("نوع الملف غير مدعوم");
+  if(!/^image\//.test(file.type)&&!/^video\/(mp4|webm|quicktime)$/.test(file.type)) throw new Error("نوع الملف غير مدعوم");
   const auth=await api('/api/admin/media/auth',{method:'POST',body:JSON.stringify({})});
   const data=new FormData();
   data.append('file',file);data.append('fileName',file.name);data.append('publicKey',auth.publicKey);
@@ -186,7 +186,7 @@ $('#productForm').onsubmit=async e=>{
  const p={title:f.get('title'),category:f.get('category'),description:f.get('description'),piece:f.get('piece'),kg:f.get('kg'),half:f.get('half'),wholesale:f.get('wholesale'),image:String(f.get('image_url')||'').trim()};
  const b=e.target.querySelector('button[type=submit]');b.disabled=true;
  try{
-  if(file&&file.size){toast('جارٍ رفع صورة المنتج…');const uploaded=await uploadMediaFile(file);p.image=uploaded.url;}
+  if(file&&file.size){toast('جارٍ رفع صورة المنتج…');const uploaded=await uploadMediaFile(file);p.image=uploaded.url;media.unshift(uploaded);renderMedia();}
   const editingId=editingProductId;
   await api(editingId?'/api/admin/products/'+encodeURIComponent(editingId):'/api/admin/products',{method:editingId?'PUT':'POST',body:JSON.stringify(encodeProduct(p))});
   editingProductId='';e.target.reset();b.textContent='إضافة المنتج';await refreshAdmin();toast(editingId?'تم تحديث المنتج وحفظ الأسعار.':'تم حفظ المنتج والأسعار في قاعدة البيانات.');

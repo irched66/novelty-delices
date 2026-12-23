@@ -1,0 +1,54 @@
+name: Apply NOVELTY stats migration and deploy Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Apply the additive visitor-counter migration and deploy the Worker"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: novelty-delices-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  migrate-and-deploy:
+    if: ${{ inputs.confirm_deploy == 'yes' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify deployment credentials
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN repository secret" && exit 1)
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "Missing CLOUDFLARE_ACCOUNT_ID repository secret" && exit 1)
+      - name: Install Wrangler
+        run: npm install --no-audit --no-fund
+      - name: Apply additive D1 migration
+        run: npx wrangler d1 migrations apply novelty-delices --remote
+      - name: Deploy Worker
+        run: npx wrangler deploy
+      - name: Verify public stats and protected admin
+        run: |
+          API="https://novelty-delices-api.irched2521.workers.dev"
+          curl --fail --silent --show-error "$API/api/health"
+          echo
+          curl --fail --silent --show-error "$API/api/stats"
+          echo
+          STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" "$API/api/admin/orders")
+          test "$STATUS" = "401" || (echo "Expected admin endpoint HTTP 401, got $STATUS" && exit 1)

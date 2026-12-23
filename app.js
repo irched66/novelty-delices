@@ -222,13 +222,13 @@ $('#orderForm').onsubmit=async e=>{
  const chosenWilaya=$('#wilayaSelect').selectedOptions[0]?.textContent||'',chosenDaira=$('#dairaSelect').selectedOptions[0]?.textContent||'',chosenCommune=$('#communeSelect').selectedOptions[0]?.textContent||'';
  const items=cart.map(x=>({title:x.title,price:Number(x.price)||0,price_type:x.priceType||''}));
  const details=String(f.get('details')||'').trim();
+ const wa=String(settings.whatsapp||'').replace(/\D/g,'');
+ if(!wa){toast('رقم واتساب غير مضبوط. يرجى التواصل هاتفياً أو إعادة المحاولة بعد ضبط الرقم من إعدادات المشرف. لم يُسجّل الطلب.');return;}
  const payload={customer_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim(),address:[chosenDaira,chosenCommune,details,String(f.get('geoCoords')||'')].filter(Boolean).join(' | '),wilaya:chosenWilaya,commune:chosenCommune,items:[...items,{details}],total:items.reduce((s,x)=>s+x.price,0)};
  submit.disabled=true;submit.textContent='جارٍ تسجيل الطلب…';
  try{
   const saved=await api('/api/orders',{method:'POST',body:JSON.stringify(payload)});
   const lines=['طلب استفسار NOVELTY DÉLICES','رقم الطلب: '+saved.id,'الاسم: '+payload.customer_name,'الهاتف: '+payload.phone,'الولاية: '+chosenWilaya,'الدائرة: '+chosenDaira,'البلدية: '+chosenCommune,'التفاصيل: '+details,items.map(x=>x.title+' — '+x.price_type).join('، ')].filter(Boolean);
-  const wa=String(settings.whatsapp||'').replace(/\D/g,'');
-  if(!wa){toast('أضف رقم واتساب الدولي من إعدادات المشرف قبل إرسال الطلب.');return;}
   window.open('https://wa.me/'+wa+'?text='+encodeURIComponent(lines.join('\n')),'_blank','noopener');
   cart=[];persist();renderCart();form.reset();renderDairas();toast('تم تسجيل الطلب بنجاح. رقم الطلب: '+saved.id);
  }catch(err){toast('لم يُسجّل الطلب. '+err.message+' — لم نفتح واتساب حتى لا يضيع الطلب.');}

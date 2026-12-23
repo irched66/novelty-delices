@@ -143,10 +143,10 @@ async function route(request, env, origin) {
     const price=values.length?Number(values[0]):Number(x.price??0);
     if (!name || !Number.isFinite(price) || price < 0) return fail("Arabic name and valid price are required",400,origin);
     const productId=id();
-    await env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1).run();
+    const insertProduct=env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)")
+      .bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),price,clean(x.image_url,2000)||null,x.active===false?0:1);
     const priceStatements=makePriceStatements(env,productId,prices);
-    if(priceStatements.length) await env.DB.batch(priceStatements);
+    await env.DB.batch([insertProduct,...priceStatements]);
     return response({ok:true,id:productId},201,origin);
   }
   const productMatch = path.match(/^\/api\/admin\/products\/([\w-]+)$/);

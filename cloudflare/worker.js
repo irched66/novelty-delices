@@ -1,5 +1,6 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const DEFAULT_ORIGIN = "https://novelty-delices.pages.dev";
+const ADMIN_EMAIL = "anrsh1994@gmail.com";
 const ALLOWED_ORIGINS = new Set([
   "https://novelty-delices.pages.dev",
   "https://novelty-delices.onrender.com",
@@ -11,7 +12,7 @@ function originAllowed(origin) {
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
 
-function response(data, status = 200, origin = ALLOWED_ORIGIN, extra = {}) {
+function response(data, status = 200, origin = DEFAULT_ORIGIN, extra = {}) {
   return new Response(JSON.stringify(data), { status, headers: {
     ...JSON_HEADERS, "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, authorization",
@@ -72,7 +73,8 @@ async function requireAdmin(request, env) {
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token || !env.SESSION_SECRET) return null;
-  return await verify(token, env.SESSION_SECRET);
+  const session = await verify(token, env.SESSION_SECRET);
+  return session && String(session.email || "").toLowerCase() === ADMIN_EMAIL && session.sub ? session : null;
 }
 async function route(request, env, origin) {
   const url = new URL(request.url), path = url.pathname.replace(/\/+$/,"") || "/";
@@ -93,6 +95,7 @@ async function route(request, env, origin) {
     if (count.n !== 0) return fail("Initial setup is already closed",409,origin);
     if (clean(input.secret,300) !== env.BOOTSTRAP_SECRET) return fail("Invalid setup secret",403,origin);
     const email = clean(input.email,254).toLowerCase(), password = String(input.password || "");
+    if (email !== ADMIN_EMAIL) return fail("Only the authorized NOVELTY administrator can be registered",403,origin);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 200)
       return fail("Use a valid email and a password of at least 12 characters",400,origin);
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
@@ -115,7 +118,8 @@ async function route(request, env, origin) {
       await env.DB.prepare("UPDATE auth_attempts SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
     }
     const email = clean(input.email,254).toLowerCase();
-    const admin = await env.DB.prepare("SELECT id,email,password_hash,salt,iterations FROM admins WHERE email=?").bind(email).first();
+    if (email !== ADMIN_EMAIL) return fail("Email or password is incorrect",401,origin);
+    const admin = await env.DB.prepare("SELECT id,email,password_hash,salt,iterations FROM admins WHERE email=?").bind(ADMIN_EMAIL).first();
     if (!admin || await passwordHash(String(input.password||""),admin.salt,admin.iterations) !== admin.password_hash)
       return fail("Email or password is incorrect",401,origin);
     await env.DB.prepare("DELETE FROM auth_attempts WHERE ip_hash=?").bind(ipHash).run();

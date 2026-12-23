@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - fix/secure-api-integration
+      - fix/secure-api-integration
+      - feat/storefront-completion
   pull_request:
     branches:
       - main
@@ -24,3 +26,5 @@ jobs:
         run: node --check app.js
       - name: Check Cloudflare Worker JavaScript
         run: node --check cloudflare/worker.js
+      - name: Check storefront enhancements JavaScript
+        run: node --check enhancements.js

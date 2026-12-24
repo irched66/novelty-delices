@@ -28,3 +28,5 @@ jobs:
         run: node --check cloudflare/worker.js
       - name: Check storefront enhancements JavaScript
         run: node --check enhancements.js
+      - name: Test server-side order pricing
+        run: node --test cloudflare/tests/orders.test.mjs

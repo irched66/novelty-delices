@@ -151,7 +151,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){products=[];renderProducts();console.warn('NOVELTY API products:',err.message);}
  }
  async function loadPublicMedia(){
-  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
+  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.url||x.file_key,type:x.media_type,url:x.url||x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
  }
  const adminDrawer=$('.admin-drawer');
  if(adminDrawer){

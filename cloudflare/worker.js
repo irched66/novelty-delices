@@ -200,9 +200,9 @@ async function route(request, env, origin) {
     const orderItems=[]; let total=0;
     for (const item of requested) {
       const productId=clean(item?.product_id,80), priceKey=clean(item?.price_key,30);
-      if (!productId && priceKey==="custom") {
-        const notes=clean(item?.notes,2000);
-        if (notes) orderItems.push({product_id:null,title:"تفاصيل إضافية",price_key:"custom",quantity:1,unit_price:0,line_total:0,notes});
+      if (priceKey==="custom") {
+        const title=clean(item?.title,180), notes=clean(item?.notes,2000);
+        if (title || notes) orderItems.push({product_id:null,title:title||"تفاصيل إضافية",price_key:"custom",quantity:1,unit_price:0,line_total:0,notes});
         continue;
       }
       const units={piece:"piece",kg:"kg",half_wholesale:"half_wholesale",wholesale:"wholesale"};

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>إعداد المشرف الأول · NOVELTY DÉLICES</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#f8f2eb;color:#38232b;font-family:Arial,sans-serif}.card{width:min(100%,440px);background:#fff;border:1px solid #eadde0;border-radius:18px;padding:24px;box-shadow:0 12px 40px #38232b12}h1{font-size:22px;color:#641c31;margin:0 0 8px}p{line-height:1.8;color:#76666a;font-size:14px}label{display:block;margin:14px 0;font-weight:700;font-size:14px}input{display:block;width:100%;margin-top:7px;padding:13px;border:1px solid #d8c6cb;border-radius:9px;font:inherit}button{width:100%;padding:13px;border:0;border-radius:9px;background:#641c31;color:#fff;font:700 15px Arial;cursor:pointer}button:disabled{opacity:.6}#result{margin-top:12px;min-height:24px}.back{display:block;text-align:center;margin-top:15px;color:#641c31}
+</style></head>
+<body><main class="card"><h1>إعداد المشرف الأول</h1><p>صفحة إعداد مؤقتة لإنشاء حساب الإدارة مرة واحدة. بعد نجاح الإنشاء، استخدم البريد وكلمة المرور من لوحة الإدارة الرئيسية. لا تشارك رمز Cloudflare أو كلمة المرور.</p>
+<form id="setup"><label>رمز الإعداد السري<input name="secret" type="password" required autocomplete="off"></label><label>البريد الإلكتروني للمشرف<input name="email" type="email" required value="novelty.delices@gmail.com" autocomplete="username"></label><label>كلمة المرور (12 حرفاً على الأقل)<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><button id="submit" type="submit">إنشاء حساب المشرف الأول</button></form><p id="result" role="status"></p><a class="back" href="/">العودة إلى NOVELTY DÉLICES</a></main>
+<script>
+const API=location.hostname==='feat-storefront-completion.novelty-delices.pages.dev'?'https://novelty-delices-api-staging.irched2521.workers.dev':'https://novelty-delices-api.irched2521.workers.dev';
+document.querySelector('#setup').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget),b=document.querySelector('#submit'),out=document.querySelector('#result');b.disabled=true;out.textContent='جارٍ إنشاء الحساب…';try{const r=await fetch(API+'/api/auth/bootstrap',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret:f.get('secret'),email:f.get('email'),password:f.get('password')}),cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'تعذر إنشاء الحساب');e.currentTarget.reset();out.textContent='تم إنشاء حساب المشرف بنجاح. ارجع إلى الصفحة الرئيسية وسجّل الدخول.';}catch(err){out.textContent='لم ينجح الإعداد: '+err.message;}finally{b.disabled=false;}});
+</script></body></html>

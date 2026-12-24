@@ -226,7 +226,7 @@ $('#orderForm').onsubmit=async e=>{
  submit.disabled=true;submit.textContent='جارٍ تسجيل الطلب…';
  try{
   const saved=await api('/api/orders',{method:'POST',body:JSON.stringify(payload)});
-  const lines=['طلب استفسار NOVELTY DÉLICES','رقم الطلب: '+saved.id,'الاسم: '+payload.customer_name,'الهاتف: '+payload.phone,'الولاية: '+chosenWilaya,'الدائرة: '+chosenDaira,'البلدية: '+chosenCommune,'التفاصيل: '+details,items.map(x=>x.title+' — '+x.price_type).join('، ')].filter(Boolean);
+  const lines=['طلب استفسار NOVELTY DÉLICES','رقم الطلب: '+saved.id,'الاسم: '+payload.customer_name,'الهاتف: '+payload.phone,'الولاية: '+chosenWilaya,'الدائرة: '+chosenDaira,'البلدية: '+chosenCommune,'التفاصيل: '+details,items.map(x=>x.title+' — '+(x.price_key||'custom')).join('، ')].filter(Boolean);
   window.open('https://wa.me/'+wa+'?text='+encodeURIComponent(lines.join('\n')),'_blank','noopener');
   cart=[];persist();renderCart();form.reset();renderDairas();toast('تم تسجيل الطلب بنجاح. رقم الطلب: '+saved.id);
  }catch(err){toast('لم يُسجّل الطلب. '+err.message+' — لم نفتح واتساب حتى لا يضيع الطلب.');}

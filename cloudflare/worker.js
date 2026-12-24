@@ -1,6 +1,6 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const DEFAULT_ORIGIN = "https://novelty-delices.pages.dev";
-const ADMIN_EMAIL = "anrsh1994@gmail.com";
+const ADMIN_EMAIL = "novelty.delices@gmail.com";
 const ALLOWED_ORIGINS = new Set([
   "https://novelty-delices.pages.dev",
   "https://novelty-delices.onrender.com",

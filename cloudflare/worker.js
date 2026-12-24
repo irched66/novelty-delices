@@ -2,12 +2,13 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const DEFAULT_ORIGIN = "https://novelty-delices.onrender.com";
 const ALLOWED_ORIGINS = new Set([
   "https://novelty-delices.pages.dev",
-  "https://fix-d1-legacy-schema-compat.novelty-delices.pages.dev",
-  "https://fix-preview-cors-origin.novelty-delices.pages.dev",
-  "https://fix-backend-integration-2026.novelty-delices.pages.dev",
   "https://novelty-delices.onrender.com",
   "https://novelty-delices-test.onrender.com"
 ]);
+// Permit only Cloudflare Pages preview deployments for this exact project.
+function isAllowedOrigin(origin) {
+  return ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.novelty-delices\.pages\.dev$/i.test(origin);
+}
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
 
@@ -382,7 +383,7 @@ async function route(request, env, origin) {
 export default {
   async fetch(request,env) {
     const requestOrigin=request.headers.get("origin") || "";
-    if (requestOrigin && !ALLOWED_ORIGINS.has(requestOrigin)) return new Response("Origin not allowed",{status:403});
+    if (requestOrigin && !isAllowedOrigin(requestOrigin)) return new Response("Origin not allowed",{status:403});
     const origin=requestOrigin || DEFAULT_ORIGIN;
     try { return await route(request,env,origin); }
     catch (e) { return response({error:"Server error",detail:env.ENVIRONMENT==="development"?String(e):undefined},500,origin); }

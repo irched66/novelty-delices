@@ -62,7 +62,9 @@ jobs:
           done
           curl --fail --silent --show-error "$API/api/products"
           echo
-          curl --fail --silent --show-error "$API/api/media"
+          curl --fail --silent --show-error "$API/api/reviews"
+          echo
+          curl --fail --silent --show-error "$API/api/settings"
           echo
           ADMIN_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" "$API/api/admin/orders")
           test "$ADMIN_STATUS" = "401" || (echo "Expected admin endpoint 401, got $ADMIN_STATUS" && exit 1)

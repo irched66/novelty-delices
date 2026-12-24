@@ -136,11 +136,17 @@ async function uploadMediaFile(file){
   if(!isImage&&!isVideo) throw new Error("الصيغ المدعومة: JPG وPNG وWEBP وGIF وMP4 وWEBM وMOV");
   const limit=isImage?10:50;
   if(file.size>limit*1024*1024) throw new Error("الحد الأقصى لهذا الملف هو "+limit+" ميغابايت");
+  const auth=await api('/api/admin/media/auth',{method:'POST',body:JSON.stringify({})});
   const data=new FormData();
-  data.append('file',file);
-  data.append('media_type',isVideo?'video':'image');
-  const saved=await api('/api/admin/media/upload',{method:'POST',body:data});
-  return {id:saved.id,name:file.name,type:saved.media_type||(isVideo?'video':'image'),url:saved.url};
+  data.append('file',file);data.append('fileName',file.name);data.append('publicKey',auth.publicKey);
+  data.append('signature',auth.signature);data.append('expire',String(auth.expire));data.append('token',auth.token);
+  data.append('folder','/novelty-delices');
+  const response=await fetch(auth.uploadUrl,{method:'POST',body:data});
+  const uploaded=await response.json().catch(()=>({}));
+  if(!response.ok||!uploaded.fileId||!uploaded.url) throw new Error(uploaded.message||uploaded.help||"فشل رفع الملف إلى التخزين");
+  const type=isVideo?'video':'image';
+  const saved=await api('/api/admin/media',{method:'POST',body:JSON.stringify({file_id:uploaded.fileId,url:uploaded.url,name:uploaded.name||file.name,media_type:type})});
+  return {id:saved.id,name:saved.name||file.name,type:saved.type||type,url:saved.url||uploaded.url};
 }
 function decodeProduct(p){
   let desc=p.description||'', meta={};
@@ -148,9 +154,9 @@ function decodeProduct(p){
   return {id:p.id,title:p.name_ar||p.name_fr||p.name_en||'منتج',category:p.category||meta.category||'traditional',description:desc,piece:p.piece??p.price_piece??meta.piece??(p.price??''),kg:p.kg??p.price_kg??meta.kg??'',half:p.half_wholesale??p.half??p.price_half_wholesale??p.price_half??meta.half??'',wholesale:p.wholesale??p.price_wholesale??meta.wholesale??'',image:p.image_url||''};
 }
 function encodeProduct(p){
-  const piece=p.piece??'',kg=p.kg??'',halfWholesale=p.half??'',wholesale=p.wholesale??'';
-  const primary=[piece,kg,halfWholesale,wholesale].find(v=>v!==''&&v!=null);
-  return {name_ar:p.title,name_fr:p.title,name_en:p.title,description:p.description||'',category:p.category||'traditional',piece,kg,half_wholesale:halfWholesale,wholesale,price:primary===''||primary==null?0:Number(primary),image_url:p.image||null,active:true};
+  const prices={piece:p.piece??'',kg:p.kg??'',half:p.half??'',wholesale:p.wholesale??''};
+  const primary=[prices.piece,prices.kg,prices.half,prices.wholesale].find(v=>v!==''&&v!=null);
+  return {name_ar:p.title,name_fr:p.title,name_en:p.title,description:'NOVELTY_META:'+JSON.stringify({description:p.description||'',category:p.category||'traditional'}),prices,price:primary===''||primary==null?0:Number(primary),image_url:p.image||null,active:true};
 }
 async function loadPublicData(){
   try{const r=await api('/api/products');products=(r.items||[]).map(decodeProduct);renderProducts();}

@@ -193,13 +193,14 @@ async function loadAdminOrders(){
       const address=document.createElement('p');address.textContent=[order.wilaya,order.commune,order.address].filter(Boolean).join(' — ');
       const date=document.createElement('small');date.textContent=order.created_at||'';
       const items=document.createElement('p');let parsed=[];try{parsed=JSON.parse(order.items_json||'[]');}catch{}
-      items.textContent=parsed.map(item=>item.title||'منتج').join('، ')||'تفاصيل الطلب غير متاحة';
+      items.textContent=parsed.map(item=>(item.title||'منتج')+' × '+Number(item.quantity||1)+(item.price_key==='custom'?'':' — '+Number(item.line_total??item.unit_price??0).toLocaleString('fr-DZ')+' دج')).join('، ')||'تفاصيل الطلب غير متاحة';
+      const total=document.createElement('strong');total.textContent='الإجمالي المسجل: '+Number(order.total||0).toLocaleString('fr-DZ')+' دج';
       const label=document.createElement('label');label.textContent='حالة الطلب ';
       const select=document.createElement('select');
       statuses.forEach(([value,title])=>{const option=document.createElement('option');option.value=value;option.textContent=title;select.append(option);});
       select.value=statuses.some(([value])=>value===order.status)?order.status:'pending';
       select.addEventListener('change',async()=>{select.disabled=true;try{await api('/api/admin/orders/'+encodeURIComponent(order.id),{method:'PATCH',body:JSON.stringify({status:select.value})});toast('تم تحديث حالة الطلب.');}catch(error){toast('تعذر تحديث حالة الطلب: '+error.message);select.value=order.status||'pending';}finally{select.disabled=false;}});
-      label.append(select);card.append(heading,address,items,date,label);box.append(card);
+      label.append(select);card.append(heading,address,items,total,date,label);box.append(card);
     });
   }catch(error){box.textContent='تعذر تحميل الطلبات: '+error.message;}
 }

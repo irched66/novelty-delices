@@ -156,15 +156,57 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const adminDrawer=$('.admin-drawer');
  if(adminDrawer){
   const auth=document.createElement('div');auth.id='noveltyAdminAuth';auth.style.cssText='padding:14px;margin:12px 0;border:1px solid #d8c6b3;border-radius:12px;display:grid;gap:8px';
-  auth.innerHTML='<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button></form><small id="noveltyAdminStatus">الدخول مخصص للمشرف المعتمد.</small><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
+  auth.innerHTML=
+   '<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" value="irched2521@gmail.com" readonly autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button><button class="btn ghost" id="noveltyShowForgot" type="button">نسيت كلمة المرور؟</button></form>'+
+   '<form id="noveltyAdminBootstrap" hidden style="display:grid;gap:8px"><strong>إنشاء حساب المشرف الأول</strong><label>البريد الرسمي<input name="email" type="email" value="irched2521@gmail.com" readonly></label><label>رمز الإعداد السري<input name="secret" type="password" autocomplete="off" required></label><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>إعادة كتابة كلمة المرور<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">إنشاء حساب المشرف</button></form>'+
+   '<form id="noveltyAdminForgot" hidden style="display:grid;gap:8px"><strong>استعادة كلمة المرور</strong><p>سنرسل رمز تحقق إلى البريد الرسمي للمشرف.</p><label>البريد الإلكتروني<input name="email" type="email" value="irched2521@gmail.com" readonly></label><button class="btn primary" type="submit">إرسال رمز التحقق</button><button class="btn ghost" id="noveltyBackLogin" type="button">العودة لتسجيل الدخول</button></form>'+
+   '<form id="noveltyAdminReset" hidden style="display:grid;gap:8px"><strong>تعيين كلمة مرور جديدة</strong><label>رمز التحقق من البريد<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>تأكيد كلمة المرور<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">تأكيد كلمة المرور الجديدة</button></form>'+
+   '<form id="noveltyAdminChange" hidden style="display:grid;gap:8px"><strong>تغيير كلمة المرور</strong><label>كلمة المرور الحالية<input name="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>إعادة كتابة كلمة المرور الجديدة<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">تأكيد تغيير كلمة المرور</button></form>'+
+   '<small id="noveltyAdminStatus" role="status">الدخول مخصص للبريد الرسمي للمشرف.</small><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
   adminDrawer.insertBefore(auth,adminDrawer.children[1]||null);
+  const authViews=['noveltyAdminLogin','noveltyAdminBootstrap','noveltyAdminForgot','noveltyAdminReset','noveltyAdminChange'];
+  const showAuthView=id=>authViews.forEach(view=>{const el=$('#'+view);if(el)el.hidden=view!==id;});
+  const authStatus=$('#noveltyAdminStatus');
+  const adminEmail='irched2521@gmail.com';
+  const tokenExists=()=>!!sessionStorage.getItem(tokenKey);
   $('#noveltyAdminLogin').onsubmit=async e=>{
-   e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('[type=submit]');b.disabled=true;
-   try{const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});sessionStorage.setItem(tokenKey,d.token);$('#noveltyAdminStatus').textContent='تم تسجيل الدخول. جارٍ تحميل بيانات الإدارة.';await loadAdmin();}
-   catch(err){$('#noveltyAdminStatus').textContent='تعذر الدخول: '+err.message;}
+   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
+   try{const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify({email:adminEmail,password:f.get('password')})});sessionStorage.setItem(tokenKey,d.token);showAuthView('noveltyAdminChange');authStatus.textContent='تم تسجيل الدخول. يمكنك إدارة المنصة وتغيير كلمة المرور عند الحاجة.';await loadAdmin();}
+   catch(err){authStatus.textContent='تعذر الدخول: '+err.message;}
    finally{b.disabled=false;}
   };
-  $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);$('#noveltyAdminStatus').textContent='تم تسجيل الخروج.';};
+  $('#noveltyAdminBootstrap').onsubmit=async e=>{
+   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
+   if(f.get('password')!==f.get('confirmPassword')){authStatus.textContent='كلمتا المرور غير متطابقتين.';b.disabled=false;return;}
+   try{await api.request('/api/auth/bootstrap',{method:'POST',body:JSON.stringify({email:adminEmail,secret:f.get('secret'),password:f.get('password'),confirmPassword:f.get('confirmPassword')})});e.target.reset();showAuthView('noveltyAdminLogin');authStatus.textContent='تم إنشاء حساب المشرف. سجّل الدخول الآن.';}
+   catch(err){authStatus.textContent='تعذر إنشاء الحساب: '+err.message;}
+   finally{b.disabled=false;}
+  };
+  $('#noveltyShowForgot').onclick=()=>showAuthView('noveltyAdminForgot');
+  $('#noveltyBackLogin').onclick=()=>showAuthView('noveltyAdminLogin');
+  $('#noveltyAdminForgot').onsubmit=async e=>{
+   e.preventDefault();const b=e.target.querySelector('[type=submit]');b.disabled=true;
+   try{await api.request('/api/auth/forgot-password',{method:'POST',body:JSON.stringify({email:adminEmail})});showAuthView('noveltyAdminReset');authStatus.textContent='إذا كان البريد مضبوطاً، سيصلك رمز التحقق. أدخله خلال 10 دقائق.';}
+   catch(err){authStatus.textContent='تعذر إرسال الرمز: '+err.message;}
+   finally{b.disabled=false;}
+  };
+  $('#noveltyAdminReset').onsubmit=async e=>{
+   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
+   if(f.get('password')!==f.get('confirmPassword')){authStatus.textContent='كلمتا المرور غير متطابقتين.';b.disabled=false;return;}
+   try{await api.request('/api/auth/reset-password',{method:'POST',body:JSON.stringify({email:adminEmail,code:f.get('code'),password:f.get('password'),confirmPassword:f.get('confirmPassword')})});e.target.reset();showAuthView('noveltyAdminLogin');authStatus.textContent='تم تحديث كلمة المرور. سجّل الدخول بالكلمة الجديدة.';}
+   catch(err){authStatus.textContent='تعذر تحديث كلمة المرور: '+err.message;}
+   finally{b.disabled=false;}
+  };
+  $('#noveltyAdminChange').onsubmit=async e=>{
+   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
+   if(f.get('password')!==f.get('confirmPassword')){authStatus.textContent='كلمتا المرور الجديدتان غير متطابقتين.';b.disabled=false;return;}
+   try{await api.request('/api/auth/change-password',{method:'POST',body:JSON.stringify({currentPassword:f.get('currentPassword'),password:f.get('password'),confirmPassword:f.get('confirmPassword')})});sessionStorage.removeItem(tokenKey);e.target.reset();showAuthView('noveltyAdminLogin');authStatus.textContent='تم تغيير كلمة المرور. أعد تسجيل الدخول بالكلمة الجديدة.';}
+   catch(err){authStatus.textContent='تعذر تغيير كلمة المرور: '+err.message;}
+   finally{b.disabled=false;}
+  };
+  $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);showAuthView('noveltyAdminLogin');authStatus.textContent='تم تسجيل الخروج.';};
+  if(tokenExists())showAuthView('noveltyAdminChange');
+  else api.request('/api/health').then(data=>{if(Number(data.adminCount)===0){showAuthView('noveltyAdminBootstrap');authStatus.textContent='لا يوجد حساب مشرف بعد. أنشئ الحساب الرسمي الأول.';}else showAuthView('noveltyAdminLogin');}).catch(()=>showAuthView('noveltyAdminLogin'));
  }
  let editingProductId=null, cancelEditButton=null;
  async function loadAdmin(){

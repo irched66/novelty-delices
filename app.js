@@ -118,7 +118,9 @@ $('#year').textContent=new Date().getFullYear();renderWilayas();renderProducts()
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 
 /* NOVELTY API integration patch */
-const NOVELTY_API = 'https://novelty-delices-api.irched2521.workers.dev';
+const NOVELTY_API = location.hostname === 'feat-storefront-completion.novelty-delices.pages.dev'
+  ? 'https://novelty-delices-api-staging.irched2521.workers.dev'
+  : 'https://novelty-delices-api.irched2521.workers.dev';
 let noveltyToken = sessionStorage.getItem('noveltyAdminToken') || '';
 let noveltyBusy = false;
 function apiHeaders(json=true){const h={};if(json)h['content-type']='application/json';if(noveltyToken)h.authorization='Bearer '+noveltyToken;return h;}

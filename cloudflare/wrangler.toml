@@ -7,3 +7,6 @@ binding = "DB"
 database_name = "novelty-delices"
 database_id = "05f6ea8d-6b22-425d-85f1-66dd201ba609"
 migrations_dir = "migrations"
+
+[vars]
+IMAGEKIT_URL_ENDPOINT = "https://ik.imagekit.io/anrshmagazine2026"

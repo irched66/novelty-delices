@@ -171,7 +171,7 @@ function activateAdminTab(id){
   $$('.admin-tabs button').forEach(button=>button.classList.toggle('active',button.dataset.tab===id));
 }
 function setAdminState(authed){
-  const login=$('#noveltyAuth'), tabs=$('.admin-tabs'), panels=$('.admin-panel');
+  const login=$('#noveltyAuth'), tabs=$$('.admin-tabs'), panels=$$('.admin-panel');
   if(login)login.hidden=authed;
   tabs.forEach(x=>{x.hidden=!authed;x.style.display=authed?'':'none';});
   panels.forEach(x=>{x.hidden=true;x.classList.add('hidden');});

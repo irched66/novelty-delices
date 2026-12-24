@@ -40,3 +40,12 @@
 
 /* NOVELTY live tools */
 .novelty-livebar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px clamp(16px,6vw,88px);background:#fffaf3;border-bottom:1px solid var(--line);color:var(--wine2);flex-wrap:wrap}.nl-clock{display:grid;gap:2px}.nl-clock strong{font:700 22px 'DM Sans',sans-serif;letter-spacing:.04em}.nl-clock small,.nl-install-wrap small{font-size:10px;color:var(--muted)}.nl-stats{display:flex;gap:18px;flex-wrap:wrap}.nl-stats span{font-size:12px;color:var(--muted)}.nl-stats b{color:var(--wine);font:700 15px 'DM Sans'}.nl-install-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.nl-install-wrap .btn{padding:9px 15px}.nl-chat{position:fixed;z-index:80;bottom:18px;inset-inline-end:18px;width:min(360px,calc(100vw - 36px));font-family:inherit}.nl-chat-toggle{width:100%;border:0;border-radius:30px;background:var(--wine);color:white;padding:13px 18px;box-shadow:0 8px 28px #2e101b38;text-align:center;cursor:pointer}.nl-chat-panel{background:#fffdf9;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;box-shadow:0 15px 45px #2e101b25;overflow:hidden}.nl-chat-messages{height:260px;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:8px}.nl-msg{margin:0;padding:9px 11px;border-radius:10px;background:#f4ede4;color:var(--ink);font-size:12px;line-height:1.8;white-space:pre-wrap;max-width:95%}.nl-msg.user{background:var(--wine);color:white;align-self:flex-start}.nl-chat-panel form{display:flex;gap:7px;padding:10px;border-top:1px solid var(--line)}.nl-chat-panel input{min-width:0;flex:1;border:1px solid var(--line);padding:10px;border-radius:8px}.nl-chat-panel button{border:0;background:var(--wine);color:white;border-radius:8px;padding:8px 13px}@media(max-width:600px){.novelty-livebar{gap:9px}.nl-clock strong{font-size:19px}.nl-stats{gap:10px}.nl-install-wrap{width:100%;justify-content:space-between}.nl-chat{bottom:10px;inset-inline-end:10px}}
+
+
+/* Database-backed order inbox */
+.admin-order{display:grid;gap:.55rem;padding:1rem;margin:.75rem 0;border:1px solid rgba(100,28,49,.16);border-radius:14px;background:#fffaf8}
+.admin-order h4{margin:0;color:#641c31;font-size:1rem}
+.admin-order p{margin:0;overflow-wrap:anywhere;line-height:1.6}
+.admin-order small{color:#76666a}
+.admin-order label{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;font-weight:600}
+.admin-order select{min-width:145px;padding:.55rem;border:1px solid #d8c6cb;border-radius:9px;background:#fff;color:#3d2630}

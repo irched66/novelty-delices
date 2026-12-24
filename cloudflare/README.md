@@ -1,6 +1,6 @@
 # NOVELTY DÉLICES Cloudflare API
 
-This folder contains the shared Cloudflare Worker backend and the NOVELTY DÉLICES storefront integration on the `fix/backend-integration-2026-12-21` branch. The public `main` branch and production deployment remain unchanged until the reviewed pull request is merged and the guarded deployment workflow is approved.
+This folder contains the shared Cloudflare Worker backend and D1 migrations used by the NOVELTY DÉLICES storefront on `main`. Storefront changes publish through the Pages connection; Worker and D1 production changes remain gated by the guarded deployment workflow and explicit approval.
 
 ## Existing D1 binding
 - Binding: `DB`

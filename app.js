@@ -215,8 +215,6 @@ async function refreshAdmin(){
 }
 const authForm=$('#noveltyLoginForm');
 if(authForm)authForm.onsubmit=async e=>{e.preventDefault();const f=new FormData(authForm),b=authForm.querySelector('button[type=submit]');b.disabled=true;try{const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});noveltyToken=r.token;sessionStorage.setItem('noveltyAdminToken',noveltyToken);setAdminState(true);await refreshAdmin();toast('تم تسجيل الدخول بنجاح');}catch(err){toast('تعذر الدخول: '+err.message);}finally{b.disabled=false;}};
-const bootstrapForm=$('#noveltyBootstrapForm');
-if(bootstrapForm)bootstrapForm.onsubmit=async e=>{e.preventDefault();const f=new FormData(bootstrapForm),b=bootstrapForm.querySelector('button[type=submit]');b.disabled=true;try{await api('/api/auth/bootstrap',{method:'POST',body:JSON.stringify({secret:f.get('secret'),email:f.get('email'),password:f.get('password')})});bootstrapForm.reset();toast('تم إنشاء المشرف الأول. سجّل الدخول الآن.');}catch(err){toast('تعذر إنشاء المشرف: '+err.message);}finally{b.disabled=false;}};
 const logoutBtn=$('#noveltyLogout');
 if(logoutBtn)logoutBtn.onclick=()=>{noveltyToken='';sessionStorage.removeItem('noveltyAdminToken');setAdminState(false);toast('تم تسجيل الخروج');};
 $('#adminOpen').onclick=()=>{$('#adminOverlay').classList.add('open');setAdminState(!!noveltyToken);if(noveltyToken)refreshAdmin();};

@@ -253,8 +253,9 @@ async function route(request, env, origin) {
   }
   if (path === "/api/auth/change-password" && request.method === "POST") {
     const input = await body(request);
-    if (!input || !admin) return fail("Authentication required",401,origin);
-    const current = await env.DB.prepare("SELECT id,email,password_hash,salt,iterations FROM admins WHERE id=? AND email=?").bind(admin.sub,ADMIN_EMAIL).first();
+    const session = await requireAdmin(request,env);
+    if (!input || !session) return fail("Authentication required",401,origin);
+    const current = await env.DB.prepare("SELECT id,email,password_hash,salt,iterations FROM admins WHERE id=? AND email=?").bind(session.sub,ADMIN_EMAIL).first();
     if (!current || await passwordHash(String(input.currentPassword||""),current.salt,current.iterations) !== current.password_hash)
       return fail("Current password is incorrect",401,origin);
     const password = String(input.password||""), confirmation = String(input.confirmPassword||"");

@@ -10,7 +10,7 @@ Trilingual, mobile-first storefront/PWA starter for NOVELTY DÉLICES, based in C
 - `logo.svg`: temporary vector emblem
 
 ## Important launch notes
-- The current admin uses browser localStorage and is only a local prototype. Products/media/settings are not shared between devices and uploads are not securely stored. Do not use it for production orders until authentication, server-side storage, database, backups and privacy controls are connected.
+- The storefront is connected to the Cloudflare Worker and D1 for shared products, orders, media metadata, reviews, settings and analytics. Administrator access is restricted to `irched2521@gmail.com`; production Worker changes are deployed only through the guarded GitHub Actions workflow. Configure the email recovery provider before relying on forgotten-password recovery.
 - WhatsApp and email contact details are intentionally blank until the owner supplies verified details.
 - Product prices are not invented; enter real prices in the admin panel.
 - Wilaya names follow Algeria's 69-wilaya administrative division; district/municipality data and delivery tariffs must be connected/verified before launch.

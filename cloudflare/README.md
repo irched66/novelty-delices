@@ -29,7 +29,9 @@ Review all files in `migrations/` before deployment. They create price tiers, pr
 - Public: `GET /api/health`, `GET /api/products`, `GET /api/settings`, `GET /api/reviews`, `GET /api/analytics`
 - Privacy-preserving analytics: `POST /api/analytics/visit` stores a random browser UUID and Algeria-local date; `POST /api/analytics/download` records only confirmed PWA installation events.
 - Public writes: `POST /api/orders`, `POST /api/reviews` (reviews remain pending)
-- Admin bearer token: `POST /api/auth/login`
+- Admin setup: `POST /api/auth/bootstrap` is one-time only, accepts only `irched2521@gmail.com`, and requires matching password + confirmation (12–128 characters).
+- Admin bearer token: `POST /api/auth/login`; password change: `POST /api/auth/change-password` (current password + matching new password confirmation).
+- Password recovery: `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`; a 6-digit code expires after 10 minutes, is single-use, and is limited to five attempts.
 - Admin products: `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id` (the storefront admin supports create, edit, and soft-archive)
 - Admin orders: `GET /api/admin/orders`, `PATCH /api/admin/orders/:id`
 - Admin reviews: `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id`

@@ -151,7 +151,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){products=[];renderProducts();console.warn('NOVELTY API products:',err.message);}
  }
  async function loadPublicMedia(){
-  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
+  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.url||x.file_key,type:x.media_type,url:x.url||x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
  }
  const adminDrawer=$('.admin-drawer');
  if(adminDrawer){
@@ -304,7 +304,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   catch(err){toast('تعذر حفظ الإعدادات: '+err.message);}
  };
  const mediaInput=$('#mediaUpload');
- if(mediaInput){mediaInput.disabled=true;const note=document.createElement('p');note.className='form-note';note.textContent='رفع الصور والفيديوهات المشتركة متوقف مؤقتاً حتى اعتماد مساحة تخزين مجانية موثوقة. لن نعرض نجاحاً وهمياً ولن نخزن ملفات كبيرة داخل المتصفح.';mediaInput.parentElement.append(note);}
+ if(mediaInput){mediaInput.disabled=false;mediaInput.accept='image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime';}
  loadPublicProducts();loadPublicMedia();
  api.request('/api/settings').then(data=>{settings={...settings,...data.settings};if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery_fee!==undefined)$('#deliverySetting').value=settings.delivery_fee;}).catch(err=>console.warn('NOVELTY settings:',err.message));
  if(sessionStorage.getItem(tokenKey))loadAdmin();

@@ -37,7 +37,7 @@ Review all files in `migrations/` before deployment. They create price tiers, pr
 - Admin media: `GET/POST /api/admin/media`, `POST /api/admin/media/upload`, `POST /api/admin/uploads`, `DELETE /api/admin/media/:id`
 - Shared media delivery: `GET/HEAD /media/:key`
 
-Shared uploads use Cloudflare R2 bucket `novelty-delices-media` through Worker binding `MEDIA_BUCKET`. D1 stores the R2 object key and media metadata; the public API returns a Worker `/media/` URL. Admins can upload JPG/PNG/WEBP/GIF images up to 10 MB and MP4/WEBM/MOV videos up to 50 MB. Files are delivered directly by the Worker from the private R2 bucket; public bucket access is not required. Per-file caps do not impose a monthly spend cap; monitor R2 usage and any account-specific free allowance.
+New shared uploads use the existing ImageKit account via the Worker-side `IMAGEKIT_PRIVATE_KEY` secret and the `IMAGEKIT_URL_ENDPOINT` variable. Files are placed only in `/novelty-delices/media`, keeping this project separate from other folders in the shared ImageKit account. D1 stores the ImageKit file ID and URL inside the existing `media.file_key` field; no D1 schema migration is needed. Admins can upload JPG/PNG/WEBP/GIF images up to 10 MB and MP4/WEBM/MOV videos up to 50 MB. ImageKit serves the CDN URLs; deletion removes the exact uploaded file by its ImageKit file ID. External URLs are never deleted from their original hosts. Legacy R2 keys are retained and are not silently removed.
 
 ## Important
 - The integrated frontend on this branch uses the Worker for shared products, orders, settings, media metadata, and analytics. The live production website remains on `main` until the PR is merged and deployment is explicitly approved.
@@ -45,10 +45,3 @@ Shared uploads use Cloudflare R2 bucket `novelty-delices-media` through Worker b
 - Do not put either secret in GitHub, frontend JavaScript, or chat.
 - Restrict the Worker CORS origin to the exact production site before launch.
 
-
-## R2 setup (one-time)
-1. In Cloudflare Dashboard, open **R2 Object Storage** and create bucket `novelty-delices-media` in the same account as the Worker.
-2. Open **Workers & Pages → novelty-delices-api → Settings → Bindings → Add → R2 bucket**.
-3. Set variable name `MEDIA_BUCKET` and select `novelty-delices-media`.
-4. Do not enable public bucket access. The Worker serves stored files.
-5. Monitor R2 usage; per-file limits are not a monthly spend cap.

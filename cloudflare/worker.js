@@ -52,8 +52,52 @@ function id() { return crypto.randomUUID(); }
 async function body(request) { try { return await request.json(); } catch { return null; } }
 function clean(value, max=500) { return String(value ?? "").trim().slice(0,max); }
 function mediaUrl(origin, fileKey) {
-  if (fileKey.startsWith("https://") || fileKey.startsWith("http://")) return fileKey;
-  return origin + "/media/" + String(fileKey).split("/").map(encodeURIComponent).join("/");
+  const value=String(fileKey||"");
+  if (value.startsWith("ikfile:")) {
+    const split=value.indexOf("|");
+    if (split>7) return value.slice(split+1);
+  }
+  if (value.startsWith("https://") || value.startsWith("http://")) return value;
+  return origin + "/media/" + value.split("/").map(encodeURIComponent).join("/");
+}
+function imageKitAuth(env) {
+  if (!env.IMAGEKIT_PRIVATE_KEY) throw new Error("ImageKit is not configured: add IMAGEKIT_PRIVATE_KEY to Worker secrets");
+  return "Basic "+btoa(env.IMAGEKIT_PRIVATE_KEY+":");
+}
+function imageKitError(data, status) {
+  const message=clean(data?.message||data?.help||("ImageKit upload failed (HTTP "+status+")"),300);
+  return message;
+}
+async function uploadToImageKit(file, env) {
+  if (!env.IMAGEKIT_PRIVATE_KEY || !env.IMAGEKIT_URL_ENDPOINT)
+    throw new Error("ImageKit is not configured: add IMAGEKIT_PRIVATE_KEY and IMAGEKIT_URL_ENDPOINT to Worker secrets");
+  let endpoint;
+  try { endpoint=new URL(env.IMAGEKIT_URL_ENDPOINT); } catch { throw new Error("IMAGEKIT_URL_ENDPOINT is invalid"); }
+  if (endpoint.protocol!=="https:" || !/^ik\.imagekit\.io$/i.test(endpoint.hostname))
+    throw new Error("IMAGEKIT_URL_ENDPOINT must be an HTTPS ImageKit URL endpoint");
+  const form=new FormData();
+  const safeName=clean(file.name||"upload",150).replace(/[^a-zA-Z0-9._-]/g,"_")||"upload";
+  form.append("file",file,safeName);
+  form.append("fileName",safeName);
+  form.append("folder","/novelty-delices/media");
+  form.append("useUniqueFileName","true");
+  const result=await fetch("https://upload.imagekit.io/api/v1/files/upload",{
+    method:"POST",headers:{authorization:imageKitAuth(env)},body:form
+  });
+  const data=await result.json().catch(()=>null);
+  if(!result.ok || !data?.fileId || !data?.url) throw new Error(imageKitError(data,result.status));
+  return {fileId:String(data.fileId),url:String(data.url)};
+}
+async function deleteFromImageKit(fileId, env) {
+  const result=await fetch("https://api.imagekit.io/v1/files/"+encodeURIComponent(fileId),{
+    method:"DELETE",headers:{authorization:imageKitAuth(env)}
+  });
+  if(result.status===404) return true;
+  if(!result.ok) {
+    const data=await result.json().catch(()=>null);
+    throw new Error(clean(data?.message||("ImageKit delete failed (HTTP "+result.status+")"),300));
+  }
+  return true;
 }
 async function requireAdmin(request, env) {
   const auth = request.headers.get("authorization") || "";
@@ -336,7 +380,6 @@ async function route(request, env, origin) {
   }
 
   if ((path === "/api/admin/uploads" || path === "/api/admin/media/upload") && request.method === "POST") {
-    if (!env.MEDIA_BUCKET) return fail("Media storage is not configured; add the R2 bucket binding MEDIA_BUCKET",503,origin);
     if (Number(request.headers.get("content-length")||0)>52*1024*1024) return fail("Upload exceeds the 50 MB limit",413,origin);
     let form; try { form=await request.formData(); } catch { return fail("Expected multipart file upload",400,origin); }
     const file=form.get("file"), mediaType=clean(form.get("media_type"),10);
@@ -346,18 +389,17 @@ async function route(request, env, origin) {
     if (!isImage&&!isVideo) return fail("Supported formats: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV",415,origin);
     if (file.size>(isImage?10:50)*1024*1024) return fail(isImage?"Image limit is 10 MB":"Video limit is 50 MB",413,origin);
     if (path.endsWith("/media/upload") && mediaType!==(isImage?"image":"video")) return fail("Media type does not match the uploaded file",400,origin);
-    const ext=(isImage?imageTypes:videoTypes)[file.type], key="uploads/"+new Date().toISOString().slice(0,10)+"/"+id()+"."+ext;
-    await env.MEDIA_BUCKET.put(key,file,{
-      httpMetadata:{contentType:file.type,cacheControl:"public, max-age=31536000, immutable"},
-      customMetadata:{originalName:clean(file.name,180)}
-    });
-    const publicUrl=mediaUrl(url.origin,key);
-    if(path.endsWith("/media/upload")){const mediaId=id();await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,mediaType).run();return response({ok:true,id:mediaId,key,url:publicUrl,media_type:mediaType,size:file.size},201,origin);}
-    return response({ok:true,key,url:publicUrl,size:file.size,content_type:file.type},201,origin);
+    const uploaded=await uploadToImageKit(file,env);
+    if(path.endsWith("/media/upload")){
+      const mediaId=id(), storageRef="ikfile:"+uploaded.fileId+"|"+uploaded.url;
+      await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,storageRef,mediaType).run();
+      return response({ok:true,id:mediaId,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,media_type:mediaType,size:file.size},201,origin);
+    }
+    return response({ok:true,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,size:file.size,content_type:file.type},201,origin);
   }
   if (path === "/api/admin/media" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT * FROM media ORDER BY created_at DESC").all();
-    return response({items:rows.results},200,origin);
+    return response({items:rows.results.map(x=>({...x,file_key:mediaUrl(url.origin,x.file_key)}))},200,origin);
   }
   if (path === "/api/admin/media" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid media metadata",400,origin);
@@ -371,8 +413,12 @@ async function route(request, env, origin) {
   const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
   if (mediaMatch && request.method === "DELETE") {
     const item=await env.DB.prepare("SELECT file_key FROM media WHERE id=?").bind(mediaMatch[1]).first();
-    if(item && !item.file_key.startsWith("https://") && !item.file_key.startsWith("http://")){
-      if(!env.MEDIA_BUCKET) return fail("Media storage is not configured; cannot safely delete the stored file",503,origin);
+    if(item?.file_key?.startsWith("ikfile:")){
+      const split=item.file_key.indexOf("|"), fileId=split>7?item.file_key.slice(7,split):"";
+      if(!fileId) return fail("Stored ImageKit reference is invalid; media record was kept",500,origin);
+      await deleteFromImageKit(fileId,env);
+    } else if(item && !item.file_key.startsWith("https://") && !item.file_key.startsWith("http://")){
+      if(!env.MEDIA_BUCKET) return fail("This is a legacy R2 file. Its storage binding is not configured, so the record was kept.",503,origin);
       await env.MEDIA_BUCKET.delete(item.file_key);
     }
     const r=await env.DB.prepare("DELETE FROM media WHERE id=?").bind(mediaMatch[1]).run();

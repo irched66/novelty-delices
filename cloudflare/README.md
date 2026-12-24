@@ -19,11 +19,12 @@ Review all files in `migrations/` before deployment. They create price tiers, pr
    - Variable name: `DB`
    - Database: `novelty-delices`
 5. In **Settings → Variables and Secrets**, add secrets:
-   - `BOOTSTRAP_SECRET`: a long one-time setup secret; keep it private.
+   - `BOOTSTRAP_SECRET`: a one-time setup secret of at least 20 characters; keep it private.
    - `SESSION_SECRET`: a different random secret of at least 32 characters.
-6. Deploy again. Test `/api/health`; it should return `ok: true` and `adminCount: 0`.
-7. Only after health passes, initialize the first admin via `POST /api/auth/bootstrap` with JSON `{ "secret":"...", "email":"...", "password":"..." }`. Use a unique password of at least 12 characters. Never send secrets in chat.
-8. After the first admin is created, bootstrap automatically closes.
+6. Deploy again. Test `/api/health`; it should return `ok: true` and `adminCount: 0` on a fresh database.
+7. In the website admin drawer, create the first account using the one-time setup secret, the password, and its confirmation. The only permitted administrator email is `irched2521@gmail.com`; use a password of 12–128 characters.
+8. For email recovery, create a Resend account and verify a sender domain/address. Add GitHub Actions repository secrets `CLOUDFLARE_RESEND_API_KEY` and `CLOUDFLARE_RESEND_FROM_EMAIL` (the latter must be a sender approved by Resend, for example `NOVELTY DÉLICES <security@your-verified-domain>`). Re-run the guarded Worker deployment to install them as Worker secrets. Until these are configured, password recovery intentionally reports that email delivery is not configured; login and authenticated password change remain available.
+9. After the first admin is created, bootstrap automatically closes.
 
 ## API
 - Public: `GET /api/health`, `GET /api/products`, `GET /api/settings`, `GET /api/reviews`, `GET /api/analytics`

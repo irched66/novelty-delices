@@ -23,5 +23,5 @@ jobs:
           node --check cloudflare/worker.js
       - name: Smoke-test additive D1 migrations
         run: python cloudflare/tests/validate-migrations.py
-      - name: Validate Cloudflare R2 media wiring
-        run: python cloudflare/tests/validate-r2-media.py
+      - name: Validate ImageKit media wiring
+        run: python cloudflare/tests/validate-imagekit-media.py

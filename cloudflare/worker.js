@@ -201,6 +201,8 @@ async function route(request, env, origin) {
     }
     const admin = await env.DB.prepare("SELECT id FROM admins WHERE email=?").bind(ADMIN_EMAIL).first();
     if (!admin) return response({ok:true,message:"If the administrator account exists, a verification code will be sent."},202,origin);
+    const previousCode = await env.DB.prepare("SELECT created_at FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
+    if (previousCode && now-previousCode.created_at < 60) return fail("Please wait before requesting another code.",429,origin);
     const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,"0");
     const codeHash = b64url(await sha256(ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET));
     await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();

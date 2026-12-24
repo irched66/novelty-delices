@@ -7,7 +7,7 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 // Permit only Cloudflare Pages preview deployments for this exact project.
 function isAllowedOrigin(origin) {
-  return ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\\.novelty-delices\\.pages\\.dev$/i.test(origin);
+  return ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.novelty-delices\.pages\.dev$/i.test(origin);
 }
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;

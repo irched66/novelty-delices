@@ -526,6 +526,6 @@ export default {
     if (requestOrigin && !isAllowedOrigin(requestOrigin)) return new Response("Origin not allowed",{status:403});
     const origin=requestOrigin || DEFAULT_ORIGIN;
     try { return await route(request,env,origin); }
-    catch (e) { return response({error:"Server error",detail:env.ENVIRONMENT==="development"?String(e):undefined},500,origin); }
+    catch (e) { console.error("NOVELTY DÉLICES Worker error", {path:new URL(request.url).pathname, message:String(e?.message||e)}); return response({error:"Server error",detail:new URL(request.url).pathname==="/api/auth/bootstrap"?String(e?.message||e).slice(0,300):undefined},500,origin); }
   }
 };

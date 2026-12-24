@@ -289,7 +289,7 @@ async function route(request, env, origin) {
     if (!admin || await passwordHash(String(input.password||""),admin.salt,admin.iterations) !== admin.password_hash)
       return fail("Email or password is incorrect",401,origin);
     await env.DB.prepare("DELETE FROM auth_attempts WHERE ip_hash=?").bind(ipHash).run();
-    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return fail("Session secret is not configured",503,origin);
+    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 18 || env.SESSION_SECRET.length > 20) return fail("Session secret must be between 18 and 20 characters",503,origin);
     const token = await sign({sub:admin.id,email:admin.email,sv:Number(admin.session_version||0),exp:now+SESSION_TTL},env.SESSION_SECRET);
     return response({ok:true,token,expiresIn:SESSION_TTL,admin:{email:admin.email}},200,origin);
   }

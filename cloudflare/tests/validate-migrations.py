@@ -107,4 +107,13 @@ assert DB.execute("SELECT COUNT(*) FROM novelty_analytics_downloads").fetchone()
 assert DB.execute("PRAGMA table_info(site_visits_daily)").fetchall()[1][1] == "total"
 assert DB.execute("PRAGMA table_info(site_downloads)").fetchall() == [(0, "id", "TEXT", 0, None, 1)]
 
+# Admin recovery is additive and does not alter existing administrator credentials.
+admin_columns = {row[1] for row in DB.execute("PRAGMA table_info(admins)")}
+assert {"password_hash", "salt", "iterations", "session_version"}.issubset(admin_columns)
+assert DB.execute("SELECT COUNT(*) FROM auth_recovery_codes").fetchone()[0] == 0
+assert DB.execute("SELECT COUNT(*) FROM auth_recovery_limits").fetchone()[0] == 0
+assert DB.execute(
+    "SELECT sql FROM sqlite_master WHERE type='table' AND name='auth_recovery_codes'"
+).fetchone()[0].find("code_hash") >= 0
+
 print("D1 migration smoke test passed.")

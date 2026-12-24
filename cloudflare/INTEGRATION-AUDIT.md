@@ -30,7 +30,9 @@ Branch: `fix/backend-integration-2026-12-21`
 - Admin login and one-time first-admin setup UI use the existing Worker auth endpoints. Tokens stay in session storage.
 - Admin can inspect orders, update order statuses, moderate reviews, save shared settings, and add/remove media entries.
 - Public gallery reads media URLs returned by the Worker; R2 object keys remain private in D1 metadata.
-- Binary image/video uploads, delivery, and deletion use the Cloudflare R2 `MEDIA_BUCKET` binding directly; no Upstash token or external blob SDK is required.
+- New binary image/video uploads use the existing ImageKit account through server-side API authentication. Assets are placed under `/novelty-delices/media`; the private key remains a Worker secret. ImageKit file IDs are stored alongside URLs inside the existing `media.file_key` field, so no D1 migration is required.
+- Public delivery uses the ImageKit CDN URL. Deletion calls ImageKit by file ID before removing the corresponding D1 media row. External URL records are removed from D1 only; the external asset is not deleted.
+- Legacy R2-key records remain in D1 and are not deleted. Their delivery still requires the old R2 binding if such records exist.
 - Two additive D1 migrations create pricing/variant/order-line tables and the product category column.
 - A GitHub Actions workflow was added for JavaScript syntax checks and migration smoke tests.
 
@@ -43,7 +45,8 @@ Branch: `fix/backend-integration-2026-12-21`
 
 ## Known limitations / not yet verified
 
-- Binary image/video upload is implemented through the R2 binding, but the bucket must exist and be bound as `MEDIA_BUCKET` before runtime upload tests. R2 usage may incur charges above the account's free allowance.
+- ImageKit upload and deletion require `IMAGEKIT_PRIVATE_KEY` as a Cloudflare Worker secret and `IMAGEKIT_URL_ENDPOINT` as a Worker variable. The deploy workflow checks for the private-key secret by name only; it never reads or prints its value.
+- ImageKit integration must be runtime-tested with a non-production image and video before enabling production uploads.
 - The R2-backed upload, delivery, and delete routes require live verification against a test bucket before production rollout.
 - SQL migration smoke tests were exercised locally against SQLite tables shaped from the inspected D1 schema. The live Cloudflare D1 database and live Worker have not yet been migrated or tested.
 - Production Render and Cloudflare Worker deployments have not been changed.
@@ -64,7 +67,7 @@ After this workflow file is merged to the repository's default branch, it can be
 3. Deploy the Worker with the existing `BOOTSTRAP_SECRET` and `SESSION_SECRET` secrets. Never put secrets in GitHub or chat.
 4. Check `/api/health` and the public API routes. Only then use the first-admin setup form once.
 5. Publish the frontend after API checks pass, then verify a product with each price tier, checkout, order status, review moderation, settings and shared media URLs on mobile and desktop.
-6. Confirm the `novelty-delices-media` R2 bucket exists and is bound as `MEDIA_BUCKET`; then test upload, image/video playback, and deletion with non-production sample files before enabling customer use.
+6. Confirm `IMAGEKIT_PRIVATE_KEY` exists in the NOVELTY DÉLICES Worker secrets, then test a non-production image and video upload, CDN playback, and deletion. Do not delete any legacy media records during the transition.
 
 ## Read-only diagnostic
 

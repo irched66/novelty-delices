@@ -8,8 +8,14 @@
 
 The staging config is isolated and points only to the new staging D1. It does not change production. Do not deploy the production config during staging verification.
 
-## Required next step: inspect production schema, read-only
-The new staging D1 is empty. The current migration files are additive migrations designed around an existing legacy schema; they are NOT a complete clean-database bootstrap. Do not run them against the empty staging database yet.
+## Staging deployment
+
+A dedicated workflow at `.github/workflows/deploy-cloudflare-staging.yml` deploys ONLY the staging Worker and staging D1 when commits are pushed to `feat/storefront-completion`. It requires the repository Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. If either is missing, the workflow stops before any Cloudflare change. It applies only the clean staging bootstrap migration, deploys Worker `novelty-delices-api-staging`, then checks health, public products/media, and unauthenticated admin rejection. It never reads or writes production D1.
+
+After deployment, configure staging Worker secrets `BOOTSTRAP_SECRET` and `SESSION_SECRET` separately in Cloudflare before testing administrator setup/login. ImageKit upload testing also needs the ImageKit private key configured on the staging Worker.
+
+## Optional production schema inspection, read-only
+The staging database is isolated and starts empty. Its clean bootstrap schema is in `cloudflare/migrations-staging/0001_staging_bootstrap.sql`, selected only by `wrangler.staging.toml` through `migrations_dir = "migrations-staging"`. This bootstrap is for the new staging database only; never apply it to production.
 
 In Cloudflare Dashboard:
 1. Open the existing production D1 database `novelty-delices`.

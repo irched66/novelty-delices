@@ -1,6 +1,9 @@
 name: Deploy NOVELTY DÉLICES staging Worker
 
 on:
+  push:
+    branches:
+      - feat/storefront-completion
   workflow_dispatch:
     inputs:
       confirm_staging:
@@ -20,7 +23,7 @@ concurrency:
 
 jobs:
   deploy-staging:
-    if: ${{ inputs.confirm_staging == 'yes' }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_staging == 'yes' }}
     runs-on: ubuntu-latest
     defaults:
       run:

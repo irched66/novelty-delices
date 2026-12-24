@@ -168,8 +168,8 @@ async function route(request, env, origin) {
     if (count.n !== 0) return fail("Initial setup is already closed",409,origin);
     if (clean(input.secret,300) !== env.BOOTSTRAP_SECRET) return fail("Invalid setup secret",403,origin);
     const email = clean(input.email,254).toLowerCase(), password = String(input.password || "");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 200)
-      return fail("Use a valid email and a password of at least 12 characters",400,origin);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 10 || password.length > 20)
+      return fail("Use a valid email and a password between 10 and 20 characters",400,origin);
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
     const hash = await passwordHash(password,salt);
     const created=await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM admins)")

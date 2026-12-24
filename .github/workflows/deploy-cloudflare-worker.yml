@@ -56,6 +56,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "Missing repository secret CLOUDFLARE_API_TOKEN" && exit 1)
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "Missing repository secret CLOUDFLARE_ACCOUNT_ID" && exit 1)
           test -n "$CLOUDFLARE_BOOTSTRAP_SECRET" || (echo "Missing repository secret CLOUDFLARE_BOOTSTRAP_SECRET" && exit 1)
+          test "${#CLOUDFLARE_BOOTSTRAP_SECRET}" -ge 20 || (echo "CLOUDFLARE_BOOTSTRAP_SECRET must be at least 20 characters" && exit 1)
           test -n "$CLOUDFLARE_SESSION_SECRET" || (echo "Missing repository secret CLOUDFLARE_SESSION_SECRET" && exit 1)
           test "${#CLOUDFLARE_SESSION_SECRET}" -ge 32 || (echo "CLOUDFLARE_SESSION_SECRET must be at least 32 characters" && exit 1)
       - name: Install Wrangler

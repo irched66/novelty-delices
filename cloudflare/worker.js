@@ -194,12 +194,32 @@ async function route(request, env, origin) {
 
   if (path === "/api/orders" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
-    const name=clean(x.customer_name,160), phone=clean(x.phone,40), items=JSON.stringify(Array.isArray(x.items)?x.items.slice(0,100):[]);
-    if (!name || !phone || !JSON.parse(items).length) return fail("Name, phone and order items are required",400,origin);
-    const orderId=id();
+    const name=clean(x.customer_name,160), phone=clean(x.phone,40);
+    const requested=Array.isArray(x.items)?x.items.slice(0,100):[];
+    if (!name || !phone || !requested.length) return fail("Name, phone and order items are required",400,origin);
+    const orderItems=[]; let total=0;
+    for (const item of requested) {
+      const productId=clean(item?.product_id,80), priceKey=clean(item?.price_key,30);
+      if (!productId && priceKey==="custom") {
+        const notes=clean(item?.notes,2000);
+        if (notes) orderItems.push({product_id:null,title:"تفاصيل إضافية",price_key:"custom",quantity:1,unit_price:0,line_total:0,notes});
+        continue;
+      }
+      const units={piece:"piece",kg:"kg",half_wholesale:"half_wholesale",wholesale:"wholesale"};
+      const unit=units[priceKey], quantity=Number(item?.quantity);
+      if (!productId || !unit || !Number.isInteger(quantity) || quantity<1 || quantity>100) return fail("Invalid product or quantity in order",400,origin);
+      const product=await env.DB.prepare("SELECT p.id,p.name_ar,pp.price FROM products p JOIN product_prices pp ON pp.product_id=p.id WHERE p.id=? AND p.active=1 AND pp.unit=? AND pp.active=1 ORDER BY pp.created_at DESC LIMIT 1").bind(productId,unit).first();
+      if (!product || !Number.isFinite(Number(product.price)) || Number(product.price)<0) return fail("A selected product or price is no longer available. Refresh the catalogue.",409,origin);
+      const unitPrice=Number(product.price), lineTotal=Math.round(unitPrice*quantity*100)/100;
+      total+=lineTotal;
+      orderItems.push({product_id:product.id,title:clean(product.name_ar,180),price_key:priceKey,quantity,unit_price:unitPrice,line_total:lineTotal,notes:clean(item?.notes,500)});
+    }
+    if (!orderItems.length) return fail("No valid order items were provided",400,origin);
+    total=Math.round(total*100)/100;
+    const orderId=id(), items=JSON.stringify(orderItems);
     await env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status) VALUES(?,?,?,?,?,?,?,?, 'pending')")
-      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,Math.max(0,Number(x.total)||0)).run();
-    return response({ok:true,id:orderId,status:"pending"},201,origin);
+      .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),items,total).run();
+    return response({ok:true,id:orderId,status:"pending",total,items:orderItems},201,origin);
   }
   if (path === "/api/admin/orders" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 300").all();

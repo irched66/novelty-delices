@@ -31,6 +31,8 @@ jobs:
           python-version: "3.12"
       - name: Check Worker JavaScript syntax
         run: node --check cloudflare/worker.js
+      - name: Check storefront JavaScript syntax
+        run: node --check app.js
       - name: Smoke-test additive D1 migrations
         run: python cloudflare/tests/validate-migrations.py
 

@@ -167,8 +167,8 @@ async function loadPublicData(){
   catch(e){console.warn('media API',e);}
 }
 function activateAdminTab(id){
-  $('.admin-panel').forEach(panel=>{panel.hidden=panel.id!==id;panel.classList.toggle('hidden',panel.id!==id);});
-  $('.admin-tabs button').forEach(button=>button.classList.toggle('active',button.dataset.tab===id));
+  $$('.admin-panel').forEach(panel=>{panel.hidden=panel.id!==id;panel.classList.toggle('hidden',panel.id!==id);});
+  $$('.admin-tabs button').forEach(button=>button.classList.toggle('active',button.dataset.tab===id));
 }
 function setAdminState(authed){
   const login=$('#noveltyAuth'), tabs=$('.admin-tabs'), panels=$('.admin-panel');
@@ -178,7 +178,7 @@ function setAdminState(authed){
   const warning=$('#noveltyAdminStatus');if(warning)warning.textContent=authed?'تم تسجيل الدخول إلى الإدارة الآمنة.':'يلزم تسجيل الدخول لإدارة المنتجات والطلبات.';
   if(authed)activateAdminTab('productsAdmin');
 }
-$('.admin-tabs button').forEach(button=>button.addEventListener('click',()=>activateAdminTab(button.dataset.tab)));
+$$('.admin-tabs button').forEach(button=>button.addEventListener('click',()=>activateAdminTab(button.dataset.tab)));
 async function loadAdminOrders(){
   const box=$('#adminOrdersList');if(!box||!noveltyToken)return;
   box.textContent='جارٍ تحميل الطلبات…';

@@ -153,7 +153,7 @@ async function uploadMediaFile(file){
 function decodeProduct(p){
   let desc=p.description||'', meta={};
   if(desc.startsWith('NOVELTY_META:')){try{meta=JSON.parse(desc.slice(13));desc=meta.description||'';}catch{}}
-  return {id:p.id,title:p.name_ar||p.name_fr||p.name_en||'منتج',category:p.category||meta.category||'traditional',description:desc,piece:p.piece??p.price_piece??meta.piece??(p.price??''),kg:p.kg??p.price_kg??meta.kg??'',half:p.half_wholesale??p.half??p.price_half_wholesale??p.price_half??meta.half??'',wholesale:p.wholesale??p.price_wholesale??meta.wholesale??'',image:p.image_url||''};
+  return {id:p.id,title:p.name_ar||p.name_fr||p.name_en||'منتج',category:meta.category||p.category||'traditional',description:desc,piece:p.piece??p.price_piece??meta.piece??(p.price??''),kg:p.kg??p.price_kg??meta.kg??'',half:p.half_wholesale??p.half??p.price_half_wholesale??p.price_half??meta.half??'',wholesale:p.wholesale??p.price_wholesale??meta.wholesale??'',image:p.image_url||''};
 }
 function encodeProduct(p){
   const prices={piece:p.piece??'',kg:p.kg??'',half:p.half??'',wholesale:p.wholesale??''};

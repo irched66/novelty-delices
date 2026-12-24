@@ -15,7 +15,7 @@ A dedicated workflow at `.github/workflows/deploy-cloudflare-staging.yml` deploy
 After deployment, configure staging Worker secrets `BOOTSTRAP_SECRET` and `SESSION_SECRET` separately in Cloudflare before testing administrator setup/login. ImageKit upload testing also needs the ImageKit private key configured on the staging Worker.
 
 ## Optional production schema inspection, read-only
-The staging database is isolated and starts empty. Its clean bootstrap schema is in `cloudflare/migrations-staging/0001_staging_bootstrap.sql`, selected only by `wrangler.staging.toml` through `migrations_dir = "migrations-staging"`. This bootstrap is for the new staging database only; never apply it to production.
+The staging database is isolated and starts empty. Its clean bootstrap schema is in `cloudflare/migrations-staging/0001_staging_bootstrap.sql`, selected only by the `migrations_dir = "migrations-staging"` setting inside the staging D1 binding in `wrangler.staging.toml`. This bootstrap is for the new staging database only; never apply it to production.
 
 In Cloudflare Dashboard:
 1. Open the existing production D1 database `novelty-delices`.

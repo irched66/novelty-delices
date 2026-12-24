@@ -166,16 +166,49 @@ async function loadPublicData(){
   try{const r=await api('/api/media');media=(r.items||[]).map(x=>({id:x.id,name:x.name||String(x.file_key||'').split('/').pop()||'وسيط',type:x.type||x.media_type||'image',url:x.url}));renderMedia();}
   catch(e){console.warn('media API',e);}
 }
+function activateAdminTab(id){
+  $('.admin-panel').forEach(panel=>{panel.hidden=panel.id!==id;panel.classList.toggle('hidden',panel.id!==id);});
+  $('.admin-tabs button').forEach(button=>button.classList.toggle('active',button.dataset.tab===id));
+}
 function setAdminState(authed){
-  const login=$('#noveltyAuth'), tabs=$$('.admin-tabs'), panels=$$('.admin-panel');
+  const login=$('#noveltyAuth'), tabs=$('.admin-tabs'), panels=$('.admin-panel');
   if(login)login.hidden=authed;
-  tabs.forEach(x=>{x.hidden=!authed;x.style.display=authed?'':'none';});panels.forEach(x=>{x.hidden=!authed;x.style.display=authed?'':'none';});
+  tabs.forEach(x=>{x.hidden=!authed;x.style.display=authed?'':'none';});
+  panels.forEach(x=>{x.hidden=true;x.classList.add('hidden');});
   const warning=$('#noveltyAdminStatus');if(warning)warning.textContent=authed?'تم تسجيل الدخول إلى الإدارة الآمنة.':'يلزم تسجيل الدخول لإدارة المنتجات والطلبات.';
+  if(authed)activateAdminTab('productsAdmin');
+}
+$('.admin-tabs button').forEach(button=>button.addEventListener('click',()=>activateAdminTab(button.dataset.tab)));
+async function loadAdminOrders(){
+  const box=$('#adminOrdersList');if(!box||!noveltyToken)return;
+  box.textContent='جارٍ تحميل الطلبات…';
+  try{
+    const result=await api('/api/admin/orders'),orders=result.items||[];
+    box.innerHTML='';
+    if(!orders.length){box.textContent='لا توجد طلبات مسجلة حالياً.';return;}
+    const statuses=[['pending','قيد الانتظار'],['confirmed','مؤكد'],['preparing','قيد التحضير'],['completed','مكتمل'],['cancelled','ملغى']];
+    orders.forEach(order=>{
+      const card=document.createElement('article');card.className='admin-order';
+      const heading=document.createElement('h4');heading.textContent=(order.customer_name||'زبون')+' · '+(order.phone||'');
+      const address=document.createElement('p');address.textContent=[order.wilaya,order.commune,order.address].filter(Boolean).join(' — ');
+      const date=document.createElement('small');date.textContent=order.created_at||'';
+      const items=document.createElement('p');let parsed=[];try{parsed=JSON.parse(order.items_json||'[]');}catch{}
+      items.textContent=parsed.map(item=>item.title||'منتج').join('، ')||'تفاصيل الطلب غير متاحة';
+      const label=document.createElement('label');label.textContent='حالة الطلب ';
+      const select=document.createElement('select');
+      statuses.forEach(([value,title])=>{const option=document.createElement('option');option.value=value;option.textContent=title;select.append(option);});
+      select.value=statuses.some(([value])=>value===order.status)?order.status:'pending';
+      select.addEventListener('change',async()=>{select.disabled=true;try{await api('/api/admin/orders/'+encodeURIComponent(order.id),{method:'PATCH',body:JSON.stringify({status:select.value})});toast('تم تحديث حالة الطلب.');}catch(error){toast('تعذر تحديث حالة الطلب: '+error.message);select.value=order.status||'pending';}finally{select.disabled=false;}});
+      label.append(select);card.append(heading,address,items,date,label);box.append(card);
+    });
+  }catch(error){box.textContent='تعذر تحميل الطلبات: '+error.message;}
 }
 async function refreshAdmin(){
   if(!noveltyToken)return;
-  try{const r=await api('/api/admin/products');products=(r.items||[]).map(decodeProduct);renderProducts();renderAdmin();}
-  catch(e){noveltyToken='';sessionStorage.removeItem('noveltyAdminToken');setAdminState(false);toast('انتهت الجلسة أو تعذر التحقق: '+e.message);}
+  try{
+    const r=await api('/api/admin/products');products=(r.items||[]).map(decodeProduct);renderProducts();renderAdmin();
+    await loadAdminOrders();
+  }catch(e){noveltyToken='';sessionStorage.removeItem('noveltyAdminToken');setAdminState(false);toast('انتهت الجلسة أو تعذر التحقق: '+e.message);}
 }
 const authForm=$('#noveltyLoginForm');
 if(authForm)authForm.onsubmit=async e=>{e.preventDefault();const f=new FormData(authForm),b=authForm.querySelector('button[type=submit]');b.disabled=true;try{const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});noveltyToken=r.token;sessionStorage.setItem('noveltyAdminToken',noveltyToken);setAdminState(true);await refreshAdmin();toast('تم تسجيل الدخول بنجاح');}catch(err){toast('تعذر الدخول: '+err.message);}finally{b.disabled=false;}};
@@ -228,7 +261,7 @@ $('#orderForm').onsubmit=async e=>{
  const details=String(f.get('details')||'').trim();
  const wa=String(settings.whatsapp||'').replace(/\D/g,'');
  if(!wa){toast('رقم واتساب غير مضبوط. يرجى التواصل هاتفياً أو إعادة المحاولة بعد ضبط الرقم من إعدادات المشرف. لم يُسجّل الطلب.');return;}
- const payload={customer_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim(),address:[chosenDaira,chosenCommune,details,String(f.get('geoCoords')||'')].filter(Boolean).join(' | '),wilaya:chosenWilaya,district:chosenDaira,commune:chosenCommune,postal_code:String(f.get('postalCode')||''),items:[...items,{product_id:null,title:'تفاصيل الطلب',price_key:'custom',quantity:1,price:0,notes:details}],total:0};
+ const payload={customer_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim(),address:[chosenDaira,chosenCommune,'الرمز البريدي: '+String(f.get('postalCode')||''),details,String(f.get('geoCoords')||'')].filter(Boolean).join(' | '),wilaya:chosenWilaya,district:chosenDaira,commune:chosenCommune,postal_code:String(f.get('postalCode')||''),items:[...items,{product_id:null,title:'تفاصيل الطلب',price_key:'custom',quantity:1,price:0,notes:details}],total:0};
  submit.disabled=true;submit.textContent='جارٍ تسجيل الطلب…';
  try{
   const saved=await api('/api/orders',{method:'POST',body:JSON.stringify(payload)});

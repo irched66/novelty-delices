@@ -61,10 +61,19 @@ jobs:
           test "${#CLOUDFLARE_SESSION_SECRET}" -ge 32 || (echo "CLOUDFLARE_SESSION_SECRET must be at least 32 characters" && exit 1)
       - name: Install Wrangler
         run: npm install --no-audit --no-fund
-      - name: Configure Worker authentication secrets
+      - name: Configure Worker authentication and optional email recovery secrets
+        env:
+          CLOUDFLARE_RESEND_API_KEY: ${{ secrets.CLOUDFLARE_RESEND_API_KEY }}
+          CLOUDFLARE_RESEND_FROM_EMAIL: ${{ secrets.CLOUDFLARE_RESEND_FROM_EMAIL }}
         run: |
           printf '%s' "$CLOUDFLARE_BOOTSTRAP_SECRET" | npx wrangler secret put BOOTSTRAP_SECRET
           printf '%s' "$CLOUDFLARE_SESSION_SECRET" | npx wrangler secret put SESSION_SECRET
+          if [ -n "$CLOUDFLARE_RESEND_API_KEY" ]; then
+            printf '%s' "$CLOUDFLARE_RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY
+          fi
+          if [ -n "$CLOUDFLARE_RESEND_FROM_EMAIL" ]; then
+            printf '%s' "$CLOUDFLARE_RESEND_FROM_EMAIL" | npx wrangler secret put RESEND_FROM_EMAIL
+          fi
       - name: Apply additive migrations to the configured NOVELTY DÉLICES D1 database
         run: npx wrangler d1 migrations apply novelty-delices --remote
       - name: Deploy NOVELTY DÉLICES Worker

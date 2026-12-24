@@ -34,7 +34,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Verify ImageKit private key is configured (name only)
         run: |
-          npx wrangler secret list --json > /tmp/worker-secrets.json
+          npx wrangler secret list --format json > /tmp/worker-secrets.json
           node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); const names=x.map(v=>v.name); if(!names.includes("IMAGEKIT_PRIVATE_KEY")) { console.error("Missing Worker secret: IMAGEKIT_PRIVATE_KEY"); process.exit(1); }'
       - name: Deploy Worker only (no D1 migrations, no secret changes)
         run: npx wrangler deploy

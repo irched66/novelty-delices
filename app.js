@@ -54,18 +54,18 @@ function renderProducts(cat='all'){
  const labels=lang==='fr'?['À la pièce','Au kilo','Demi-gros','Gros']:lang==='en'?['Per piece','Per kilogram','Semi-wholesale','Wholesale']:['بالقطعة','بالكيلوغرام','نصف الجملة','الجملة'];
  list.forEach(p=>{
   const card=document.createElement('article');card.className='product-card';
-  const prices=[['piece',p.piece],['kg',p.kg],['half',p.half],['wholesale',p.wholesale]].filter(x=>x[1]!==''&&x[1]!=null&&Number.isFinite(Number(x[1]))&&Number(x[1])>=0);
+  const prices=[['piece',p.piece],['kg',p.kg],['half_wholesale',p.half],['wholesale',p.wholesale]].filter(x=>x[1]!==''&&x[1]!=null&&Number.isFinite(Number(x[1]))&&Number(x[1])>=0);
   card.innerHTML='<div class="product-photo">'+(p.image?'<img alt="">':'NOVELTY ✧ DÉLICES')+'</div><div class="product-info"><h3></h3><p></p><div class="price-lines"></div><label class="price-choice-label"></label><select class="price-choice"></select><button type="button"></button></div>';
   if(p.image)card.querySelector('.product-photo img').src=p.image;
   card.querySelector('h3').textContent=p.title;card.querySelector('p').textContent=p.description||'';
   const priceLines=card.querySelector('.price-lines');
-  prices.forEach(([key,value])=>{const idx=['piece','kg','half','wholesale'].indexOf(key),line=document.createElement('span');line.textContent=labels[idx]+': '+Number(value).toLocaleString('fr-DZ')+' دج';priceLines.append(line)});
+  prices.forEach(([key,value])=>{const idx=['piece','kg','half_wholesale','wholesale'].indexOf(key),line=document.createElement('span');line.textContent=labels[idx]+': '+Number(value).toLocaleString('fr-DZ')+' دج';priceLines.append(line)});
   const select=card.querySelector('.price-choice'),label=card.querySelector('.price-choice-label'),add=card.querySelector('button');
   label.textContent=lang==='fr'?'Tarif souhaité':lang==='en'?'Choose a price type':'اختر طريقة التسعير';
-  prices.forEach(([key,value])=>{const o=document.createElement('option');o.value=key;o.textContent=labels[['piece','kg','half','wholesale'].indexOf(key)]+' — '+Number(value).toLocaleString('fr-DZ')+' دج';select.append(o)});
+  prices.forEach(([key,value])=>{const o=document.createElement('option');o.value=key;o.textContent=labels[['piece','kg','half_wholesale','wholesale'].indexOf(key)]+' — '+Number(value).toLocaleString('fr-DZ')+' دج';select.append(o)});
   if(!prices.length){select.disabled=true;const o=document.createElement('option');o.textContent=lang==='fr'?'Prix sur demande':lang==='en'?'Price on request':'السعر عند الاستفسار';select.append(o)}
   add.textContent=lang==='fr'?'Ajouter à la demande':lang==='en'?'Add to request':'أضف إلى الطلب';
-  add.onclick=()=>{const chosen=prices.find(x=>x[0]===select.value);cart.push({title:p.title,price:chosen?Number(chosen[1]):0,priceType:chosen?labels[['piece','kg','half','wholesale'].indexOf(chosen[0])]:'السعر عند الاستفسار'});persist();renderCart();toast(lang==='fr'?'Ajouté à votre demande':lang==='en'?'Added to your request':'أُضيف المنتج إلى قائمة الطلب')};
+  add.onclick=()=>{const chosen=prices.find(x=>x[0]===select.value);cart.push({productId:p.id||null,title:p.title,price:chosen?Number(chosen[1]):0,priceKey:chosen?chosen[0]:'custom',priceType:chosen?labels[['piece','kg','half_wholesale','wholesale'].indexOf(chosen[0])]:'السعر عند الاستفسار'});persist();renderCart();toast(lang==='fr'?'Ajouté à votre demande':lang==='en'?'Added to your request':'أُضيف المنتج إلى قائمة الطلب')};
   grid.append(card);
  });
 }
@@ -123,43 +123,41 @@ let noveltyToken = sessionStorage.getItem('noveltyAdminToken') || '';
 let noveltyBusy = false;
 function apiHeaders(json=true){const h={};if(json)h['content-type']='application/json';if(noveltyToken)h.authorization='Bearer '+noveltyToken;return h;}
 async function api(path, options={}) {
-  const res=await fetch(NOVELTY_API+path,{...options,headers:{...apiHeaders(options.body!==undefined),...(options.headers||{})},cache:'no-store'});
+  const isForm=typeof FormData!=='undefined'&&options.body instanceof FormData;
+  const res=await fetch(NOVELTY_API+path,{...options,headers:{...apiHeaders(options.body!==undefined&&!isForm),...(options.headers||{})},cache:'no-store'});
   const data=await res.json().catch(()=>({error:'استجابة غير صالحة من الخادم'}));
   if(!res.ok) throw new Error(data.error||('HTTP '+res.status));
   return data;
 }
 async function uploadMediaFile(file){
   if(!file||!file.size) throw new Error("اختر ملفاً صالحاً");
-  if(file.size>20*1024*1024) throw new Error("الحد الأقصى لحجم الملف 20 ميغابايت");
-  if(!/^image\//.test(file.type)&&!/^video\/(mp4|webm|quicktime)$/.test(file.type)) throw new Error("نوع الملف غير مدعوم");
-  const auth=await api('/api/admin/media/auth',{method:'POST',body:JSON.stringify({})});
+  const isImage=/^image\/(jpeg|png|webp|gif)$/.test(file.type);
+  const isVideo=/^video\/(mp4|webm|quicktime)$/.test(file.type);
+  if(!isImage&&!isVideo) throw new Error("الصيغ المدعومة: JPG وPNG وWEBP وGIF وMP4 وWEBM وMOV");
+  const limit=isImage?10:50;
+  if(file.size>limit*1024*1024) throw new Error("الحد الأقصى لهذا الملف هو "+limit+" ميغابايت");
   const data=new FormData();
-  data.append('file',file);data.append('fileName',file.name);data.append('publicKey',auth.publicKey);
-  data.append('signature',auth.signature);data.append('expire',String(auth.expire));data.append('token',auth.token);
-  data.append('folder','/novelty-delices');
-  const response=await fetch(auth.uploadUrl,{method:'POST',body:data});
-  const uploaded=await response.json().catch(()=>({}));
-  if(!response.ok||!uploaded.fileId||!uploaded.url) throw new Error(uploaded.message||uploaded.help||"فشل رفع الملف إلى التخزين");
-  const type=file.type.startsWith('video/')?'video':'image';
-  const saved=await api('/api/admin/media',{method:'POST',body:JSON.stringify({file_id:uploaded.fileId,url:uploaded.url,name:uploaded.name||file.name,media_type:type})});
-  return {id:saved.id,name:saved.name||file.name,type,url:saved.url||uploaded.url};
+  data.append('file',file);
+  data.append('media_type',isVideo?'video':'image');
+  const saved=await api('/api/admin/media/upload',{method:'POST',body:data});
+  return {id:saved.id,name:file.name,type:saved.media_type||(isVideo?'video':'image'),url:saved.url};
 }
 function decodeProduct(p){
   let desc=p.description||'', meta={};
   if(desc.startsWith('NOVELTY_META:')){try{meta=JSON.parse(desc.slice(13));desc=meta.description||'';}catch{}}
-  return {id:p.id,title:p.name_ar||p.name_fr||p.name_en||'منتج',category:meta.category||'traditional',description:desc,piece:p.price_piece??meta.piece??(p.price??''),kg:p.price_kg??meta.kg??'',half:p.price_half??meta.half??'',wholesale:p.price_wholesale??meta.wholesale??'',image:p.image_url||''};
+  return {id:p.id,title:p.name_ar||p.name_fr||p.name_en||'منتج',category:p.category||meta.category||'traditional',description:desc,piece:p.piece??p.price_piece??meta.piece??(p.price??''),kg:p.kg??p.price_kg??meta.kg??'',half:p.half_wholesale??p.half??p.price_half_wholesale??p.price_half??meta.half??'',wholesale:p.wholesale??p.price_wholesale??meta.wholesale??'',image:p.image_url||''};
 }
 function encodeProduct(p){
-  const prices={piece:p.piece||'',kg:p.kg||'',half:p.half||'',wholesale:p.wholesale||'',category:p.category||'traditional'};
-  const primary=[p.piece,p.kg,p.half,p.wholesale].find(v=>v!==''&&v!=null);
-  return {name_ar:p.title,name_fr:p.title,name_en:p.title,description:'NOVELTY_META:'+JSON.stringify({description:p.description||'',category:p.category||'traditional'}),prices,price:primary===''||primary==null?0:Number(primary),image_url:p.image||null,active:true};
+  const piece=p.piece??'',kg=p.kg??'',halfWholesale=p.half??'',wholesale=p.wholesale??'';
+  const primary=[piece,kg,halfWholesale,wholesale].find(v=>v!==''&&v!=null);
+  return {name_ar:p.title,name_fr:p.title,name_en:p.title,description:p.description||'',category:p.category||'traditional',piece,kg,half_wholesale:halfWholesale,wholesale,price:primary===''||primary==null?0:Number(primary),image_url:p.image||null,active:true};
 }
 async function loadPublicData(){
   try{const r=await api('/api/products');products=(r.items||[]).map(decodeProduct);renderProducts();}
   catch(e){console.error('products API',e);toast('تعذر تحميل المنتجات من الخادم: '+e.message);}
   try{const r=await api('/api/settings');settings={...settings,...(r.settings||{})};if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery_fee)$('#deliverySetting').value=settings.delivery_fee;}
   catch(e){console.warn('settings API',e);}
-  try{const r=await api('/api/media');media=(r.items||[]).map(x=>({id:x.id,name:x.name,type:x.type,url:x.url}));renderMedia();}
+  try{const r=await api('/api/media');media=(r.items||[]).map(x=>({id:x.id,name:x.name||String(x.file_key||'').split('/').pop()||'وسيط',type:x.type||x.media_type||'image',url:x.url}));renderMedia();}
   catch(e){console.warn('media API',e);}
 }
 function setAdminState(authed){
@@ -220,11 +218,11 @@ $('#saveSettings').onclick=async()=>{if(!noveltyToken){toast('سجّل الدخ�
 $('#orderForm').onsubmit=async e=>{
  e.preventDefault();const form=e.target,f=new FormData(form),submit=form.querySelector('[type=submit]');
  const chosenWilaya=$('#wilayaSelect').selectedOptions[0]?.textContent||'',chosenDaira=$('#dairaSelect').selectedOptions[0]?.textContent||'',chosenCommune=$('#communeSelect').selectedOptions[0]?.textContent||'';
- const items=cart.map(x=>({title:x.title,price:Number(x.price)||0,price_type:x.priceType||''}));
+ const items=cart.map(x=>({product_id:x.productId||null,title:x.title,price_key:x.productId?(x.priceKey||'piece'):'custom',quantity:1,price:0,notes:''}));
  const details=String(f.get('details')||'').trim();
  const wa=String(settings.whatsapp||'').replace(/\D/g,'');
  if(!wa){toast('رقم واتساب غير مضبوط. يرجى التواصل هاتفياً أو إعادة المحاولة بعد ضبط الرقم من إعدادات المشرف. لم يُسجّل الطلب.');return;}
- const payload={customer_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim(),address:[chosenDaira,chosenCommune,details,String(f.get('geoCoords')||'')].filter(Boolean).join(' | '),wilaya:chosenWilaya,commune:chosenCommune,items:[...items,{details}],total:items.reduce((s,x)=>s+x.price,0)};
+ const payload={customer_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim(),address:[chosenDaira,chosenCommune,details,String(f.get('geoCoords')||'')].filter(Boolean).join(' | '),wilaya:chosenWilaya,district:chosenDaira,commune:chosenCommune,postal_code:String(f.get('postalCode')||''),items:[...items,{product_id:null,title:'تفاصيل الطلب',price_key:'custom',quantity:1,price:0,notes:details}],total:0};
  submit.disabled=true;submit.textContent='جارٍ تسجيل الطلب…';
  try{
   const saved=await api('/api/orders',{method:'POST',body:JSON.stringify(payload)});

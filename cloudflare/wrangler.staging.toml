@@ -1,6 +1,7 @@
 name = "novelty-delices-api-staging"
 main = "worker.js"
 compatibility_date = "2026-12-20"
+migrations_dir = "migrations-staging"
 
 [[d1_databases]]
 binding = "DB"

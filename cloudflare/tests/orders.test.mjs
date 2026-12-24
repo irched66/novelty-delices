@@ -86,3 +86,15 @@ test("custom order notes are retained without trusting a client price", async ()
   assert.equal(data.items[0].notes, "طلب خاص");
   assert.equal(inserted[0][7], 0);
 });
+
+test("catalogue items with price on request are retained as custom order lines", async () => {
+  const { env, inserted } = makeEnv();
+  const { response, data } = await postOrder(env, {
+    customer_name: "Test Customer", phone: "0550000000",
+    items: [{ product_id: "product-no-price", title: "علبة مناسبات", price_key: "custom", quantity: 1 }]
+  });
+  assert.equal(response.status, 201);
+  assert.equal(data.items[0].title, "علبة مناسبات");
+  assert.equal(data.total, 0);
+  assert.equal(inserted.length, 1);
+});

@@ -137,8 +137,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   banner.textContent=lang==='fr'?'Aperçu sécurisé : catalogue en lecture seule. Administration et commandes désactivées.':lang==='en'?'Safe preview: catalogue is read-only. Admin and orders are disabled.':'نسخة معاينة آمنة: عرض المنتجات فقط. الإدارة والطلبات معطّلة.';
   banner.style.cssText='position:relative;z-index:9999;padding:10px 14px;text-align:center;background:#fff1d6;color:#704214;font-weight:700;border-bottom:1px solid #e5c78c';
   document.body.prepend(banner);
-  const adminButton=$('#adminOpen');if(adminButton)adminButton.hidden=true;
-  const adminPanel=$('.admin-drawer');if(adminPanel)adminPanel.hidden=true;
+  const adminButton=$('#adminOpen');if(adminButton){adminButton.hidden=true;adminButton.style.display='none';}
+  const adminPanel=$('.admin-drawer');if(adminPanel){adminPanel.hidden=true;adminPanel.style.display='none';}
   document.addEventListener('submit',event=>{
    const id=event.target&&event.target.id;
    if(id==='orderForm'||id==='publicReviewForm'){

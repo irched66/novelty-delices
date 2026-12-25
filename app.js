@@ -215,6 +215,43 @@ async function refreshAdmin(){
 }
 const authForm=$('#noveltyLoginForm');
 if(authForm)authForm.onsubmit=async e=>{e.preventDefault();const f=new FormData(authForm),b=authForm.querySelector('button[type=submit]');b.disabled=true;try{const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});noveltyToken=r.token;sessionStorage.setItem('noveltyAdminToken',noveltyToken);setAdminState(true);await refreshAdmin();toast('تم تسجيل الدخول بنجاح');}catch(err){toast('تعذر الدخول: '+err.message);}finally{b.disabled=false;}};
+const noveltyAuthViews=['noveltyLoginForm','noveltyForgotForm','noveltyResetForm'];
+function showNoveltyAuth(view){noveltyAuthViews.forEach(id=>{const el=$('#'+id);if(el)el.hidden=id!==view;});}
+$('#noveltyForgotOpen')?.addEventListener('click',()=>showNoveltyAuth('noveltyForgotForm'));
+$('#noveltyForgotBack')?.addEventListener('click',()=>showNoveltyAuth('noveltyLoginForm'));
+$('#noveltyForgotForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget,data=new FormData(form),button=form.querySelector('button[type=submit]');
+ const email=String(data.get('email')||'').trim().toLowerCase();
+ if(!email){toast('أدخل البريد الإلكتروني أولاً');return;}
+ button.disabled=true;
+ try{
+  await api('/api/auth/forgot-password',{method:'POST',body:JSON.stringify({email})});
+  $('#noveltyResetForm').elements.email.value=email;
+  showNoveltyAuth('noveltyResetForm');
+  toast('إذا كان البريد هو البريد الرسمي، فسيصلك رمز من 6 أرقام صالح لمدة 10 دقائق.');
+ }catch(err){toast('تعذر إرسال رمز التحقق: '+err.message);}
+ finally{button.disabled=false;}
+});
+$('#noveltyResendCode')?.addEventListener('click',async()=>{
+ const form=$('#noveltyResetForm'),email=form.elements.email.value,button=$('#noveltyResendCode');
+ button.disabled=true;
+ try{await api('/api/auth/forgot-password',{method:'POST',body:JSON.stringify({email})});toast('تم طلب رمز جديد. تحقق من بريدك.');}
+ catch(err){toast('تعذر إعادة إرسال الرمز: '+err.message);}
+ finally{button.disabled=false;}
+});
+$('#noveltyResetForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.currentTarget,data=new FormData(form),button=form.querySelector('button[type=submit]');
+ const password=String(data.get('password')||''),confirmation=String(data.get('confirmPassword')||''),code=String(data.get('code')||'').trim();
+ if(!/^\\d{6}$/.test(code)){toast('أدخل رمز التحقق المكوّن من 6 أرقام.');return;}
+ if(password.length<12||password.length>200){toast('كلمة المرور يجب أن تكون بين 12 و200 حرفاً.');return;}
+ if(password!==confirmation){toast('كلمتا المرور غير متطابقتين.');return;}
+ button.disabled=true;
+ try{
+  await api('/api/auth/reset-password',{method:'POST',body:JSON.stringify({email:data.get('email'),code,password,confirmPassword:confirmation})});
+  form.reset();showNoveltyAuth('noveltyLoginForm');toast('تم تغيير كلمة المرور بنجاح. سجّل الدخول بالكلمة الجديدة.');
+ }catch(err){toast('تعذر تغيير كلمة المرور: '+err.message);}
+ finally{button.disabled=false;}
+});
 const logoutBtn=$('#noveltyLogout');
 if(logoutBtn)logoutBtn.onclick=()=>{noveltyToken='';sessionStorage.removeItem('noveltyAdminToken');setAdminState(false);toast('تم تسجيل الخروج');};
 $('#adminOpen').onclick=()=>{$('#adminOverlay').classList.add('open');setAdminState(!!noveltyToken);if(noveltyToken)refreshAdmin();};

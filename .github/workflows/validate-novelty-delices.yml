@@ -4,13 +4,35 @@ on:
   push:
     branches: [main]
     paths:
+      - "*.html"
+      - "*.css"
+      - "*.js"
+      - "*.webmanifest"
       - "app.js"
+      - "assistant.js"
+      - "planner.js"
+      - "pwa-install.js"
+      - "viewer.js"
+      - "sw.js"
+      - "data/**"
+      - "google-apps-script/**"
       - "cloudflare/**"
       - ".github/workflows/validate-novelty-delices.yml"
   pull_request:
     branches: [main]
     paths:
+      - "*.html"
+      - "*.css"
+      - "*.js"
+      - "*.webmanifest"
       - "app.js"
+      - "assistant.js"
+      - "planner.js"
+      - "pwa-install.js"
+      - "viewer.js"
+      - "sw.js"
+      - "data/**"
+      - "google-apps-script/**"
       - "cloudflare/**"
       - ".github/workflows/validate-novelty-delices.yml"
 

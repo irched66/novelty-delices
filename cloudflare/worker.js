@@ -208,20 +208,19 @@ async function route(request, env, origin) {
     await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
     await env.DB.prepare("INSERT INTO auth_recovery_codes(email,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,0,?)")
       .bind(ADMIN_EMAIL,codeHash,now+600,now).run();
-    const mail = await fetch("https://api.resend.com/emails",{
+    const mail = await fetch(env.MAILER_WEBHOOK_URL,{
       method:"POST",
-      headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},
+      headers:{"content-type":"application/json"},
       body:JSON.stringify({
-        from:env.RESEND_FROM_EMAIL,
-        to:[ADMIN_EMAIL],
         subject:"NOVELTY DÉLICES — رمز استعادة كلمة مرور المشرف",
         text:"رمز التحقق لاستعادة كلمة مرور حساب NOVELTY DÉLICES هو: "+code+"\nصلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
         html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>NOVELTY DÉLICES</h2><p>رمز التحقق لاستعادة كلمة مرور المشرف:</p><p style=\"font-size:30px;font-weight:bold;letter-spacing:8px\">"+code+"</p><p>صلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.</p></div>"
       })
     });
-    if (!mail.ok) {
+    const mailResult = await mail.json().catch(()=>null);
+    if (!mail.ok || mailResult?.ok !== true) {
       await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
-      return fail("The verification email could not be sent. Check the email provider configuration.",502,origin);
+      return fail("The verification email could not be sent. Check the Gmail mailer webhook configuration.",502,origin);
     }
     return response({ok:true,message:"A verification code has been sent to the administrator email."},202,origin);
   }

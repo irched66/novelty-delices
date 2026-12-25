@@ -40,7 +40,11 @@ INSERT INTO novelty_analytics_visits VALUES ('visitor-1','2026-12-25');
 INSERT INTO novelty_analytics_downloads VALUES ('download-1','pwa-install');
 """)
 
-migration = ROOT / "cloudflare" / "migrations" / "zzzz_reset_legacy_admin_account.sql"
+migration = ROOT / "cloudflare" / "manual" / "RESET_ADMIN_ONLY_AFTER_BACKUP.sql"
+assert migration.exists(), "Manual admin reset script is missing"
+assert not (ROOT / "cloudflare" / "migrations" / "zzzz_reset_legacy_admin_account.sql").exists(), (
+    "Destructive admin reset must never run as an automatic D1 migration"
+)
 DB.executescript(migration.read_text(encoding="utf-8"))
 
 for table in ("admins", "auth_attempts", "auth_recovery_codes", "auth_recovery_limits"):

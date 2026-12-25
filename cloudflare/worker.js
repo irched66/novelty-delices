@@ -74,7 +74,10 @@ async function requireAdmin(request, env) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token || !env.SESSION_SECRET) return null;
   const session = await verify(token, env.SESSION_SECRET);
-  return session && String(session.email || "").toLowerCase() === ADMIN_EMAIL && session.sub ? session : null;
+  if (!session || String(session.email || "").toLowerCase() !== ADMIN_EMAIL || !session.sub) return null;
+  const current = await env.DB.prepare("SELECT session_version FROM admins WHERE id=? AND email=?").bind(session.sub,ADMIN_EMAIL).first();
+  if (!current || Number(session.sv||0) !== Number(current.session_version||0)) return null;
+  return session;
 }
 async function route(request, env, origin) {
   const url = new URL(request.url), path = url.pathname.replace(/\/+$/,"") || "/";
@@ -119,13 +122,78 @@ async function route(request, env, origin) {
     }
     const email = clean(input.email,254).toLowerCase();
     if (email !== ADMIN_EMAIL) return fail("Email or password is incorrect",401,origin);
-    const admin = await env.DB.prepare("SELECT id,email,password_hash,salt,iterations FROM admins WHERE email=?").bind(ADMIN_EMAIL).first();
+    const admin = await env.DB.prepare("SELECT id,email,password_hash,salt,iterations,session_version FROM admins WHERE email=?").bind(ADMIN_EMAIL).first();
     if (!admin || await passwordHash(String(input.password||""),admin.salt,admin.iterations) !== admin.password_hash)
       return fail("Email or password is incorrect",401,origin);
     await env.DB.prepare("DELETE FROM auth_attempts WHERE ip_hash=?").bind(ipHash).run();
     if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return fail("Session secret is not configured",503,origin);
-    const token = await sign({sub:admin.id,email:admin.email,exp:now+SESSION_TTL},env.SESSION_SECRET);
+    const token = await sign({sub:admin.id,email:admin.email,sv:Number(admin.session_version||0),exp:now+SESSION_TTL},env.SESSION_SECRET);
     return response({ok:true,token,expiresIn:SESSION_TTL,admin:{email:admin.email}},200,origin);
+  }
+  if (path === "/api/auth/forgot-password" && request.method === "POST") {
+    const input = await body(request);
+    if (!input) return fail("Invalid request",400,origin);
+    const email = clean(input.email,254).toLowerCase();
+    if (email !== ADMIN_EMAIL) return response({ok:true,message:"If the administrator account exists, a verification code will be sent."},202,origin);
+    if (!env.MAILER_WEBHOOK_URL || !env.MAILER_WEBHOOK_KEY || !env.SESSION_SECRET) return fail("Email recovery is not configured on the server",503,origin);
+    const now = Math.floor(Date.now()/1000);
+    const ip = request.headers.get("cf-connecting-ip") || "unknown";
+    const ipHash = b64url(await sha256("recovery:"+ip));
+    const rate = await env.DB.prepare("SELECT window_started_at,attempts FROM auth_recovery_limits WHERE ip_hash=?").bind(ipHash).first();
+    if (rate && now-rate.window_started_at < 3600 && rate.attempts >= 3) return fail("Too many recovery requests. Try again later.",429,origin);
+    if (!rate || now-rate.window_started_at >= 3600) {
+      await env.DB.prepare("INSERT INTO auth_recovery_limits(ip_hash,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET window_started_at=excluded.window_started_at,attempts=1").bind(ipHash,now).run();
+    } else {
+      await env.DB.prepare("UPDATE auth_recovery_limits SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
+    }
+    const admin = await env.DB.prepare("SELECT id FROM admins WHERE email=?").bind(ADMIN_EMAIL).first();
+    if (!admin) return response({ok:true,message:"If the administrator account exists, a verification code will be sent."},202,origin);
+    const previous = await env.DB.prepare("SELECT created_at FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
+    if (previous && now-previous.created_at < 60) return fail("Please wait before requesting another code.",429,origin);
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,"0");
+    const codeHash = b64url(await sha256(ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET));
+    await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+    await env.DB.prepare("INSERT INTO auth_recovery_codes(email,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,0,?)").bind(ADMIN_EMAIL,codeHash,now+600,now).run();
+    const mailUrl = new URL(env.MAILER_WEBHOOK_URL);
+    mailUrl.searchParams.set("key",env.MAILER_WEBHOOK_KEY);
+    const mail = await fetch(mailUrl.toString(),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+      subject:"NOVELTY DÉLICES — رمز استعادة كلمة المرور",
+      text:"رمز التحقق لاستعادة كلمة مرور مشرف NOVELTY DÉLICES هو: "+code+"\nصلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
+      html:"<div dir=\\"rtl\\" style=\\"font-family:Arial,sans-serif\\"><h2>NOVELTY DÉLICES</h2><p>رمز التحقق لاستعادة كلمة مرور المشرف:</p><p style=\\"font-size:30px;font-weight:bold;letter-spacing:8px\\">"+code+"</p><p>صلاحية الرمز 10 دقائق ويُستخدم مرة واحدة.</p></div>"
+    })});
+    const mailResult = await mail.json().catch(()=>null);
+    if (!mail.ok || mailResult?.ok !== true) {
+      await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("The verification email could not be sent. Check Gmail mailer settings.",502,origin);
+    }
+    return response({ok:true,message:"A verification code has been sent."},202,origin);
+  }
+  if (path === "/api/auth/reset-password" && request.method === "POST") {
+    const input = await body(request);
+    if (!input) return fail("Invalid request",400,origin);
+    const email = clean(input.email,254).toLowerCase(), code = clean(input.code,6);
+    const password = String(input.password||""), confirmation = String(input.confirmPassword||"");
+    if (email !== ADMIN_EMAIL || !/^\\d{6}$/.test(code)) return fail("Invalid or expired verification code",400,origin);
+    if (password.length < 12 || password.length > 200) return fail("Password must be between 12 and 200 characters",400,origin);
+    if (password !== confirmation) return fail("Password confirmation does not match",400,origin);
+    const recovery = await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
+    const now = Math.floor(Date.now()/1000);
+    if (!recovery || recovery.expires_at < now || recovery.attempts >= 5) {
+      await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("Invalid or expired verification code",400,origin);
+    }
+    const candidate = b64url(await sha256(ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET));
+    if (candidate !== recovery.code_hash) {
+      await env.DB.prepare("UPDATE auth_recovery_codes SET attempts=attempts+1 WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("Invalid or expired verification code",400,origin);
+    }
+    const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    const hash = await passwordHash(password,salt);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE admins SET password_hash=?,salt=?,iterations=?,session_version=session_version+1 WHERE email=?").bind(hash,salt,ITERATIONS,ADMIN_EMAIL),
+      env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL)
+    ]);
+    return response({ok:true,message:"Password reset successfully. Sign in with your new password."},200,origin);
   }
 
   const admin = await requireAdmin(request,env);

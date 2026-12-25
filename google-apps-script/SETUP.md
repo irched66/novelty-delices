@@ -15,7 +15,6 @@ In repository **Settings → Secrets and variables → Actions**, configure:
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
-- `CLOUDFLARE_SESSION_SECRET` — random secret, at least 32 characters.
 - `CLOUDFLARE_MAILER_WEBHOOK_URL` — the Apps Script `/exec` URL.
 - `CLOUDFLARE_MAILER_WEBHOOK_KEY` — exactly the same value as Script Property `WEBHOOK_KEY`.
 
@@ -23,7 +22,7 @@ Do not commit or share secret values in source code or chat.
 
 ## Deployment scope
 
-The staging workflow applies migrations only to `novelty-delices-staging` and deploys only `wrangler.staging.toml`. It does not deploy the production Worker or modify the production D1 database.
+The staging workflow requires the existing staging Worker `SESSION_SECRET` to remain configured, then applies migrations only to `novelty-delices-staging` and deploys only `wrangler.staging.toml`. It does not deploy the production Worker or modify the production D1 database.
 
 ## Test
 

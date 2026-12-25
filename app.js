@@ -159,7 +159,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   auth.innerHTML=
    '<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" value="irched2521@gmail.com" readonly autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button><button class="btn ghost" id="noveltyShowForgot" type="button">نسيت كلمة المرور؟</button></form>'+
    '<form id="noveltyAdminBootstrap" hidden style="display:grid;gap:8px"><strong>إنشاء حساب المشرف الأول</strong><label>البريد الرسمي<input name="email" type="email" value="irched2521@gmail.com" readonly></label><label>رمز الإعداد السري<input name="secret" type="password" autocomplete="off" required></label><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>إعادة كتابة كلمة المرور<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">إنشاء حساب المشرف</button></form>'+
-   '<form id="noveltyAdminForgot" hidden style="display:grid;gap:8px"><strong>استعادة كلمة المرور</strong><p>سنرسل رمز تحقق إلى البريد الرسمي للمشرف.</p><label>البريد الإلكتروني<input name="email" type="email" value="irched2521@gmail.com" readonly></label><button class="btn primary" type="submit">إرسال رمز التحقق</button><button class="btn ghost" id="noveltyBackLogin" type="button">العودة لتسجيل الدخول</button></form>'+
+   '<form id="noveltyAdminForgot" hidden style="display:grid;gap:8px"><strong>استعادة كلمة المرور</strong><p>أدخل كلمة المرور الجديدة أولاً، ثم سنرسل رمز تحقق إلى البريد الرسمي.</p><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>تأكيد كلمة المرور الجديدة<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">إرسال رمز التحقق</button><button class="btn ghost" id="noveltyBackLogin" type="button">العودة لتسجيل الدخول</button></form>'+
    '<form id="noveltyAdminReset" hidden style="display:grid;gap:8px"><strong>تعيين كلمة مرور جديدة</strong><label>رمز التحقق من البريد<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>تأكيد كلمة المرور<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">تأكيد كلمة المرور الجديدة</button></form>'+
    '<form id="noveltyAdminChange" hidden style="display:grid;gap:8px"><strong>تغيير كلمة المرور</strong><label>كلمة المرور الحالية<input name="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>إعادة كتابة كلمة المرور الجديدة<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">تأكيد تغيير كلمة المرور</button></form>'+
    '<small id="noveltyAdminStatus" role="status">الدخول مخصص للبريد الرسمي للمشرف.</small><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
@@ -185,9 +185,17 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   $('#noveltyShowForgot').onclick=()=>showAuthView('noveltyAdminForgot');
   $('#noveltyBackLogin').onclick=()=>showAuthView('noveltyAdminLogin');
   $('#noveltyAdminForgot').onsubmit=async e=>{
-   e.preventDefault();const b=e.target.querySelector('[type=submit]');b.disabled=true;
-   try{await api.request('/api/auth/forgot-password',{method:'POST',body:JSON.stringify({email:adminEmail})});showAuthView('noveltyAdminReset');authStatus.textContent='إذا كان البريد مضبوطاً، سيصلك رمز التحقق. أدخله خلال 10 دقائق.';}
-   catch(err){authStatus.textContent='تعذر إرسال الرمز: '+err.message;}
+   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');
+   const password=String(f.get('password')||''),confirmation=String(f.get('confirmPassword')||'');
+   if(password.length<12||password.length>128){authStatus.textContent='كلمة المرور يجب أن تكون بين 12 و128 حرفاً.';return;}
+   if(password!==confirmation){authStatus.textContent='كلمتا المرور غير متطابقتين.';return;}
+   b.disabled=true;
+   try{
+    await api.request('/api/auth/forgot-password',{method:'POST',body:JSON.stringify({email:adminEmail})});
+    $('#noveltyAdminReset').elements.password.value=password;
+    $('#noveltyAdminReset').elements.confirmPassword.value=confirmation;
+    showAuthView('noveltyAdminReset');authStatus.textContent='أرسلنا رمز التحقق إلى بريدك. أدخله خلال 10 دقائق لتأكيد كلمة المرور الجديدة.';
+   }catch(err){authStatus.textContent='تعذر إرسال الرمز: '+err.message;}
    finally{b.disabled=false;}
   };
   $('#noveltyAdminReset').onsubmit=async e=>{

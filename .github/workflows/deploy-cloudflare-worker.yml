@@ -1,6 +1,12 @@
 name: Deploy NOVELTY DÉLICES Worker
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "app.js"
+      - "cloudflare/**"
+      - ".github/workflows/deploy-cloudflare-worker.yml"
   workflow_dispatch:
     inputs:
       confirm_production:
@@ -44,7 +50,7 @@ jobs:
 
   deploy:
     needs: preflight
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes') || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     defaults:
       run:

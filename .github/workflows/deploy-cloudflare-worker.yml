@@ -1,9 +1,6 @@
 name: Deploy NOVELTY DÉLICES Worker
 
 on:
-  push:
-    branches:
-      - safe-preview-and-admin-reset
   workflow_dispatch:
     inputs:
       confirm_production:
@@ -47,7 +44,7 @@ jobs:
 
   deploy:
     needs: preflight
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes') || (github.event_name == 'push' && github.ref == 'refs/heads/safe-preview-and-admin-reset') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes' }}
     runs-on: ubuntu-latest
     defaults:
       run:

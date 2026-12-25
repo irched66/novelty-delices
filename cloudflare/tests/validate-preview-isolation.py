@@ -27,16 +27,19 @@ assert not (ROOT / "cloudflare" / "migrations" / "zzzz_reset_legacy_admin_accoun
     "Administrator reset must not run automatically during normal deployment"
 )
 
-# There is exactly one fixed administrator account. First-admin bootstrap
-# is deliberately absent; password recovery is the only email-code path.
+# First-admin setup is available only while the production admin table is empty.
 assert 'const ADMIN_EMAIL = "irched2521@gmail.com"' in worker
-assert "/api/auth/bootstrap-request" not in worker
+assert 'path === "/api/auth/bootstrap-request"' in worker
+assert 'path === "/api/auth/bootstrap"' in worker
+assert 'if (count.n !== 0) return fail("Initial setup is already closed",409,origin)' in worker
+assert 'sha256("bootstrap:"+ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET)' in worker
 assert 'path === "/api/auth/forgot-password"' in worker
 assert 'path === "/api/auth/reset-password"' in worker
 assert "notificationSent" in worker
 assert "تم تغيير كلمة مرور المشرف" in worker
-assert "noveltyAdminBootstrap" not in app
-assert "noveltyBootstrapSendCode" not in app
+assert "noveltyAdminBootstrap" in app
+assert "noveltyBootstrapSendCode" in app
+assert "if(Number(data.adminCount)===0)" in app
 assert "value=\"irched2521@gmail.com\" readonly" in app
 assert "/api/auth/forgot-password" in app
 assert "result.notificationSent" in app

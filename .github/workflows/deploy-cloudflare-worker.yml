@@ -39,6 +39,8 @@ jobs:
         run: python cloudflare/tests/validate-admin-reset.py
       - name: Validate ImageKit media configuration
         run: python cloudflare/tests/validate-imagekit-media.py
+      - name: Verify Pages previews cannot modify production data
+        run: python cloudflare/tests/validate-preview-isolation.py
 
   deploy:
     needs: preflight

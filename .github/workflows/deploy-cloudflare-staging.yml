@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - feat/storefront-completion
-      - feat/storefront-password-recovery
   workflow_dispatch:
     inputs:
       confirm_staging:

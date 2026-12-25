@@ -33,7 +33,6 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_MAILER_WEBHOOK_URL: ${{ secrets.CLOUDFLARE_MAILER_WEBHOOK_URL }}
       CLOUDFLARE_MAILER_WEBHOOK_KEY: ${{ secrets.CLOUDFLARE_MAILER_WEBHOOK_KEY }}
-      CLOUDFLARE_SESSION_SECRET: ${{ secrets.CLOUDFLARE_SESSION_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,13 +44,10 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "Missing CLOUDFLARE_ACCOUNT_ID" && exit 1)
           test -n "$CLOUDFLARE_MAILER_WEBHOOK_URL" || (echo "Missing CLOUDFLARE_MAILER_WEBHOOK_URL" && exit 1)
           test -n "$CLOUDFLARE_MAILER_WEBHOOK_KEY" || (echo "Missing CLOUDFLARE_MAILER_WEBHOOK_KEY" && exit 1)
-          test -n "$CLOUDFLARE_SESSION_SECRET" || (echo "Missing CLOUDFLARE_SESSION_SECRET" && exit 1)
-          test "${#CLOUDFLARE_SESSION_SECRET}" -ge 32 || (echo "CLOUDFLARE_SESSION_SECRET must be at least 32 characters" && exit 1)
       - name: Install Wrangler
         run: npm install --no-audit --no-fund
       - name: Configure staging Worker secrets
         run: |
-          printf '%s' "$CLOUDFLARE_SESSION_SECRET" | npx wrangler secret put SESSION_SECRET --config wrangler.staging.toml
           printf '%s' "$CLOUDFLARE_MAILER_WEBHOOK_URL" | npx wrangler secret put MAILER_WEBHOOK_URL --config wrangler.staging.toml
           printf '%s' "$CLOUDFLARE_MAILER_WEBHOOK_KEY" | npx wrangler secret put MAILER_WEBHOOK_KEY --config wrangler.staging.toml
       - name: Apply migrations to isolated staging D1 only

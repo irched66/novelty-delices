@@ -130,10 +130,30 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
 /* NOVELTY DÉLICES — shared Cloudflare API integration */
 (()=>{
  const API_BASE='https://novelty-delices-api.irched2521.workers.dev';
+ const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev') && location.hostname.toLowerCase()!=='novelty-delices.pages.dev';
+ if(PREVIEW_HOST){
+  const banner=document.createElement('div');
+  banner.setAttribute('role','status');
+  banner.textContent=lang==='fr'?'Aperçu sécurisé : catalogue en lecture seule. Administration et commandes désactivées.':lang==='en'?'Safe preview: catalogue is read-only. Admin and orders are disabled.':'نسخة معاينة آمنة: عرض المنتجات فقط. الإدارة والطلبات معطّلة.';
+  banner.style.cssText='position:relative;z-index:9999;padding:10px 14px;text-align:center;background:#fff1d6;color:#704214;font-weight:700;border-bottom:1px solid #e5c78c';
+  document.body.prepend(banner);
+  const adminButton=$('#adminOpen');if(adminButton)adminButton.hidden=true;
+  const adminPanel=$('.admin-drawer');if(adminPanel)adminPanel.hidden=true;
+  document.addEventListener('submit',event=>{
+   const id=event.target&&event.target.id;
+   if(id==='orderForm'||id==='publicReviewForm'){
+    event.preventDefault();event.stopImmediatePropagation();
+    toast(lang==='fr'?'Action désactivée dans l’aperçu.':lang==='en'?'This action is disabled in preview.':'هذه العملية معطّلة في نسخة المعاينة.');
+   }
+  },true);
+ }
  const tokenKey='noveltyAdminToken';
  const api={
   async request(path,options={}){
    const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
+   const method=String(options.method||'GET').toUpperCase();
+   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews'].includes(path)))
+    throw new Error('This preview is read-only. Administration and submissions are disabled.');
    const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
    let res;
@@ -154,7 +174,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.url||x.file_key,type:x.media_type,url:x.url||x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
  }
  const adminDrawer=$('.admin-drawer');
- if(adminDrawer){
+ if(adminDrawer && !PREVIEW_HOST){
   const auth=document.createElement('div');auth.id='noveltyAdminAuth';auth.style.cssText='padding:14px;margin:12px 0;border:1px solid #d8c6b3;border-radius:12px;display:grid;gap:8px';
   auth.innerHTML=
    '<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" value="irched2521@gmail.com" readonly autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button><button class="btn ghost" id="noveltyShowForgot" type="button">نسيت كلمة المرور؟</button></form>'+
@@ -365,7 +385,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  if(sessionStorage.getItem(tokenKey))loadAdmin();
 
  // Algeria local clock and privacy-preserving shared counters.
- const analyticsApi='https://novelty-delices-api.irched2521.workers.dev';
+ const analyticsApi=API_BASE;
  function updateAlgeriaClock(){
   const locale=lang==='fr'?'fr-DZ':lang==='en'?'en-DZ':'ar-DZ';
   const now=new Date();
@@ -391,7 +411,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
     .then(r=>{if(r.ok)sessionStorage.setItem('noveltyVisitRecorded','1');refreshAnalytics();}).catch(()=>{});
   }catch(_){}
  }
- updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);refreshAnalytics();recordVisit();
+ updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);if(!PREVIEW_HOST){refreshAnalytics();recordVisit();}
 
 })();
 

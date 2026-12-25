@@ -2,7 +2,8 @@ name: Deploy NOVELTY DÉLICES Worker
 
 on:
   push:
-    branches: [main]
+    branches:
+      - safe-preview-and-admin-reset
     paths:
       - "app.js"
       - "cloudflare/**"
@@ -50,7 +51,7 @@ jobs:
 
   deploy:
     needs: preflight
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes') || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes') || (github.event_name == 'push' && github.ref == 'refs/heads/safe-preview-and-admin-reset') }}
     runs-on: ubuntu-latest
     defaults:
       run:

@@ -34,3 +34,5 @@ jobs:
         run: node --check app.js
       - name: Smoke-test additive D1 migrations
         run: python cloudflare/tests/validate-migrations.py
+      - name: Verify legacy administrator reset preserves all shop data
+        run: python cloudflare/tests/validate-admin-reset.py

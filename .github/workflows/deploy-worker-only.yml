@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "cloudflare/worker.js"
+      - "cloudflare/wrangler.toml"
       - ".github/workflows/deploy-worker-only.yml"
   workflow_dispatch:
 
@@ -56,6 +57,14 @@ jobs:
         run: node --check worker.js
       - name: Install Wrangler
         run: npm install --no-audit --no-fund
+      - name: Ensure the configured R2 media bucket exists
+        run: |
+          BUCKETS="$(npx wrangler r2 bucket list)"
+          if ! printf '%s' "$BUCKETS" | grep -Fq 'novelty-delices-media'; then
+            npx wrangler r2 bucket create novelty-delices-media
+          else
+            echo "R2 media bucket already exists."
+          fi
       - name: Verify existing ImageKit Worker secret is present (name only)
         run: |
           npx wrangler secret list --format json > /tmp/worker-secrets.json
@@ -86,8 +95,8 @@ jobs:
             -H "Origin: $ORIGIN" \
             -H "Access-Control-Request-Method: POST" \
             -H "Access-Control-Request-Headers: content-type")
-          printf '%s\n' "$RESPONSE"
-          printf '%s\n' "$RESPONSE" | grep -Fqi "access-control-allow-origin: $ORIGIN" || \
+          printf '%s\\n' "$RESPONSE"
+          printf '%s\\n' "$RESPONSE" | grep -Fqi "access-control-allow-origin: $ORIGIN" || \
             (echo "Preview origin was not accepted by Worker CORS." && exit 1)
           READ_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" "$API/api/products" -H "Origin: $ORIGIN")
           test "$READ_STATUS" = "200" || (echo "Expected preview product reads to work, got $READ_STATUS" && exit 1)

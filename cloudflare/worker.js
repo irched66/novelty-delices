@@ -208,13 +208,19 @@ async function route(request, env, origin) {
     await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
     await env.DB.prepare("INSERT INTO auth_recovery_codes(email,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,0,?)")
       .bind(ADMIN_EMAIL,codeHash,now+600,now).run();
-    const mail = await fetch(env.MAILER_WEBHOOK_URL,{
+    if (!env.MAILER_WEBHOOK_KEY) {
+      await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("Email recovery is not configured: add MAILER_WEBHOOK_KEY to Worker secrets",503,origin);
+    }
+    const mailerUrl = new URL(env.MAILER_WEBHOOK_URL);
+    mailerUrl.searchParams.set("key", env.MAILER_WEBHOOK_KEY);
+    const mail = await fetch(mailerUrl.toString(),{
       method:"POST",
       headers:{"content-type":"application/json"},
       body:JSON.stringify({
         subject:"NOVELTY DÉLICES — رمز استعادة كلمة مرور المشرف",
-        text:"رمز التحقق لاستعادة كلمة مرور حساب NOVELTY DÉLICES هو: "+code+"\nصلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
-        html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>NOVELTY DÉLICES</h2><p>رمز التحقق لاستعادة كلمة مرور المشرف:</p><p style=\"font-size:30px;font-weight:bold;letter-spacing:8px\">"+code+"</p><p>صلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.</p></div>"
+        text:"رمز التحقق لاستعادة كلمة مرور حساب NOVELTY DÉLICES هو: "+code+"\\nصلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
+        html:"<div dir=\\"rtl\\" style=\\"font-family:Arial,sans-serif\\"><h2>NOVELTY DÉLICES</h2><p>رمز التحقق لاستعادة كلمة مرور المشرف:</p><p style=\\"font-size:30px;font-weight:bold;letter-spacing:8px\\">"+code+"</p><p>صلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.</p></div>"
       })
     });
     const mailResult = await mail.json().catch(()=>null);

@@ -203,8 +203,8 @@ async function route(request, env, origin) {
     if (!admin) return response({ok:true,message:"If the administrator account exists, a verification code will be sent."},202,origin);
     const previousCode = await env.DB.prepare("SELECT created_at FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
     if (previousCode && now-previousCode.created_at < 60) return fail("Please wait before requesting another code.",429,origin);
-    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,"0");
-    const codeHash = b64url(await sha256(ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET));
+    const recoveryToken = b64url(crypto.getRandomValues(new Uint8Array(32)));
+    const codeHash = b64url(await sha256(ADMIN_EMAIL+":"+recoveryToken+":"+env.SESSION_SECRET));
     await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
     await env.DB.prepare("INSERT INTO auth_recovery_codes(email,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,0,?)")
       .bind(ADMIN_EMAIL,codeHash,now+600,now).run();
@@ -219,8 +219,8 @@ async function route(request, env, origin) {
       headers:{"content-type":"application/json"},
       body:JSON.stringify({
         subject:"NOVELTY DÉLICES — رمز استعادة كلمة مرور المشرف",
-        text:"رمز التحقق لاستعادة كلمة مرور حساب NOVELTY DÉLICES هو: "+code+"\nصلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
-        html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>NOVELTY DÉLICES</h2><p>رمز التحقق لاستعادة كلمة مرور المشرف:</p><p style=\"font-size:30px;font-weight:bold;letter-spacing:8px\">"+code+"</p><p>صلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.</p></div>"
+        text:"لإعادة تعيين كلمة مرور مشرف NOVELTY DÉLICES افتح الرابط التالي خلال 10 دقائق (يُستخدم مرة واحدة): https://novelty-delices.pages.dev/?resetToken="+encodeURIComponent(recoveryToken)+"\nإذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
+        html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>NOVELTY DÉLICES</h2><p>اضغط على الزر التالي لإعادة تعيين كلمة مرور المشرف:</p><p><a href=\"https://novelty-delices.pages.dev/?resetToken="+encodeURIComponent(recoveryToken)+"\" style=\"display:inline-block;padding:14px 22px;background:#641c31;color:#fff;text-decoration:none;border-radius:8px\">إعادة تعيين كلمة المرور</a></p><p>الرابط صالح لمدة 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.</p></div>"
       })
     });
     const mailResult = await mail.json().catch(()=>null);
@@ -233,22 +233,22 @@ async function route(request, env, origin) {
   if (path === "/api/auth/reset-password" && request.method === "POST") {
     const input = await body(request);
     if (!input) return fail("Invalid request",400,origin);
-    const email = clean(input.email,254).toLowerCase(), code = clean(input.code,6);
+    const email = clean(input.email,254).toLowerCase(), token = clean(input.token,128);
     const password = String(input.password||""), confirmation = String(input.confirmPassword||"");
-    if (email !== ADMIN_EMAIL) return fail("Invalid or expired verification code",400,origin);
+    if (email !== ADMIN_EMAIL) return fail("Invalid or expired recovery link",400,origin);
     if (password.length < 12 || password.length > 128) return fail("Password must be between 12 and 128 characters",400,origin);
     if (password !== confirmation) return fail("Password confirmation does not match",400,origin);
-    if (!/^\d{6}$/.test(code)) return fail("Invalid or expired verification code",400,origin);
+    if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return fail("Invalid or expired recovery link",400,origin);
     const recovery = await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
     const now = Math.floor(Date.now()/1000);
     if (!recovery || recovery.expires_at < now || recovery.attempts >= 5) {
       await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
-      return fail("Invalid or expired verification code",400,origin);
+      return fail("Invalid or expired recovery link",400,origin);
     }
-    const candidate = b64url(await sha256(ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET));
+    const candidate = b64url(await sha256(ADMIN_EMAIL+":"+token+":"+env.SESSION_SECRET));
     if (candidate !== recovery.code_hash) {
       await env.DB.prepare("UPDATE auth_recovery_codes SET attempts=attempts+1 WHERE email=?").bind(ADMIN_EMAIL).run();
-      return fail("Invalid or expired verification code",400,origin);
+      return fail("Invalid or expired recovery link",400,origin);
     }
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
     const hash = await passwordHash(password,salt);

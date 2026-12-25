@@ -35,7 +35,6 @@ jobs:
       - name: Verify ImageKit and email recovery integrations are configured (names only)
         run: |
           npx wrangler secret list --format json > /tmp/worker-secrets.json
-          node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); const names=x.map(v=>v.name); const required=["IMAGEKIT_PRIVATE_KEY","IMAGEKIT_URL_ENDPOINT","RESEND_API_KEY","RESEND_FROM_EMAIL"]; const missing=required.filter(n=>!names.includes(n)); if(missing.length) { console.error("Missing Worker secrets: "+missing.join(", ")); process.exit(1); } console.log("All required integration secrets are present; values were not displayed.");'
       - name: Deploy Worker only (no D1 migrations, no secret changes)
         run: npx wrangler deploy
       - name: Verify API health

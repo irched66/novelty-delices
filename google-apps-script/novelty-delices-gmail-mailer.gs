@@ -1,10 +1,10 @@
 const ADMIN_EMAIL = 'irched2521@gmail.com';
-const WEBHOOK_KEY = 'REPLACE_WITH_A_LONG_RANDOM_SECRET';
 
 function doPost(e) {
   try {
+    const expected = PropertiesService.getScriptProperties().getProperty('WEBHOOK_KEY') || '';
     const supplied = String((e && e.parameter && e.parameter.key) || '');
-    if (!WEBHOOK_KEY || WEBHOOK_KEY.indexOf('REPLACE_') === 0 || supplied !== WEBHOOK_KEY) {
+    if (!expected || supplied !== expected) {
       return output_({ ok: false, error: 'Unauthorized' });
     }
     const data = JSON.parse((e && e.postData && e.postData.contents) || '{}');

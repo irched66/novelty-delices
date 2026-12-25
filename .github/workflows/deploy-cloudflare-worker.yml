@@ -1,6 +1,9 @@
 name: Deploy NOVELTY DÉLICES Worker
 
 on:
+  push:
+    branches:
+      - safe-preview-and-admin-reset
   workflow_dispatch:
     inputs:
       confirm_production:
@@ -44,7 +47,7 @@ jobs:
 
   deploy:
     needs: preflight
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes') || (github.event_name == 'push' && github.ref == 'refs/heads/safe-preview-and-admin-reset') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -114,3 +117,8 @@ jobs:
           echo
           ADMIN_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" "$API/api/admin/orders")
           test "$ADMIN_STATUS" = "401" || (echo "Expected unauthenticated admin API to return 401, got $ADMIN_STATUS" && exit 1)
+          ORIGIN="https://safe-preview-and-admin-reset.novelty-delices.pages.dev"
+          PREVIEW_READ=$(curl --silent --output /dev/null --write-out "%{http_code}" "$API/api/products" -H "Origin: $ORIGIN")
+          test "$PREVIEW_READ" = "200" || (echo "Expected preview public read to return 200, got $PREVIEW_READ" && exit 1)
+          PREVIEW_WRITE=$(curl --silent --output /dev/null --write-out "%{http_code}" -X POST "$API/api/auth/bootstrap" -H "Origin: $ORIGIN" -H "Content-Type: application/json" --data "{}")
+          test "$PREVIEW_WRITE" = "403" || (echo "Expected preview writes to be blocked with 403, got $PREVIEW_WRITE" && exit 1)

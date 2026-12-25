@@ -1,6 +1,11 @@
 name: Deploy NOVELTY DÉLICES Worker (no database changes)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/worker.js"
+      - ".github/workflows/deploy-worker-only.yml"
   workflow_dispatch:
 
 permissions:

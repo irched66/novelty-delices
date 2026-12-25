@@ -65,3 +65,7 @@ jobs:
           printf '%s\n' "$RESPONSE"
           printf '%s\n' "$RESPONSE" | grep -Fqi "access-control-allow-origin: $ORIGIN" || \
             (echo "Preview origin was not accepted by Worker CORS." && exit 1)
+          READ_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" "$API/api/products" -H "Origin: $ORIGIN")
+          test "$READ_STATUS" = "200" || (echo "Expected preview product reads to work, got $READ_STATUS" && exit 1)
+          WRITE_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" -X POST "$API/api/auth/bootstrap" -H "Origin: $ORIGIN" -H "Content-Type: application/json" --data "{}")
+          test "$WRITE_STATUS" = "403" || (echo "Expected preview writes to be blocked with 403, got $WRITE_STATUS" && exit 1)

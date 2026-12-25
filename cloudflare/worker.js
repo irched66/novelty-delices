@@ -9,6 +9,9 @@ const ALLOWED_ORIGINS = new Set([
 function isAllowedOrigin(origin) {
   return ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.novelty-delices\.pages\.dev$/i.test(origin);
 }
+function isPreviewOrigin(origin) {
+  return /^https:\/\/[a-z0-9-]+\.novelty-delices\.pages\.dev$/i.test(origin) && !ALLOWED_ORIGINS.has(origin);
+}
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
 const ADMIN_EMAIL = "irched2521@gmail.com";
@@ -116,6 +119,13 @@ async function route(request, env, origin) {
     "access-control-allow-origin":origin,"access-control-allow-credentials":"true",
     "access-control-allow-headers":"content-type, authorization","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","vary":"Origin"
   }});
+  // Branch previews share the production API only for public, read-only content.
+  // Authentication, orders, review submissions, analytics and every mutation are denied.
+  if (isPreviewOrigin(origin)) {
+    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews"].includes(path);
+    const mediaRead = path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD");
+    if (!publicRead && !mediaRead) return fail("This deployment is a read-only preview. Administration and writes are disabled.",403,origin);
+  }
   if (!env.DB) return fail("D1 binding DB is missing",500,origin);
 
   if (path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {

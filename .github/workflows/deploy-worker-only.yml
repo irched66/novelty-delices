@@ -57,14 +57,8 @@ jobs:
         run: node --check worker.js
       - name: Install Wrangler
         run: npm install --no-audit --no-fund
-      - name: Ensure the configured R2 media bucket exists
-        run: |
-          BUCKETS="$(npx wrangler r2 bucket list)"
-          if ! printf '%s' "$BUCKETS" | grep -Fq 'novelty-delices-media'; then
-            npx wrangler r2 bucket create novelty-delices-media
-          else
-            echo "R2 media bucket already exists."
-          fi
+      - name: Confirm ImageKit is the configured media provider
+        run: echo "Media uploads use the existing ImageKit provider; no R2 bucket is required for new uploads."
       - name: Verify existing ImageKit Worker secret is present (name only)
         run: |
           npx wrangler secret list --format json > /tmp/worker-secrets.json

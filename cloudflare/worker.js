@@ -200,7 +200,7 @@ async function route(request, env, origin) {
       await env.DB.prepare("UPDATE auth_recovery_limits SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
     }
     const admin = await env.DB.prepare("SELECT id FROM admins WHERE email=?").bind(ADMIN_EMAIL).first();
-    if (!admin) return response({ok:true,message:"If the administrator account exists, a verification code will be sent."},202,origin);
+    if (!admin && !env.BOOTSTRAP_SECRET) return fail("Initial administrator setup is not configured",503,origin);
     const previousCode = await env.DB.prepare("SELECT created_at FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
     if (previousCode && now-previousCode.created_at < 60) return fail("Please wait before requesting another code.",429,origin);
     const recoveryToken = b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -252,10 +252,17 @@ async function route(request, env, origin) {
     }
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
     const hash = await passwordHash(password,salt);
-    await env.DB.batch([
-      env.DB.prepare("UPDATE admins SET password_hash=?,salt=?,iterations=?,session_version=session_version+1 WHERE email=?").bind(hash,salt,ITERATIONS,ADMIN_EMAIL),
-      env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL)
-    ]);
+    const existingAdmin = await env.DB.prepare("SELECT id FROM admins WHERE email=?").bind(ADMIN_EMAIL).first();
+    if (existingAdmin) {
+      await env.DB.prepare("UPDATE admins SET password_hash=?,salt=?,iterations=?,session_version=session_version+1 WHERE email=?")
+        .bind(hash,salt,ITERATIONS,ADMIN_EMAIL).run();
+    } else {
+      if (!env.BOOTSTRAP_SECRET) return fail("Initial administrator setup is not configured",503,origin);
+      const created = await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM admins)")
+        .bind(id(),ADMIN_EMAIL,hash,salt,ITERATIONS).run();
+      if (!created.meta.changes) return fail("Administrator setup has already been completed. Request a new recovery link.",409,origin);
+    }
+    await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
     return response({ok:true,message:"Password reset successfully. Sign in with your new password."},200,origin);
   }
   if (path === "/api/auth/change-password" && request.method === "POST") {

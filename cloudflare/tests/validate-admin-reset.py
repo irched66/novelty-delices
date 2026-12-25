@@ -55,4 +55,25 @@ for table in ("products", "orders", "media", "reviews", "settings",
               "novelty_analytics_visits", "novelty_analytics_downloads"):
     assert DB.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 1, table
 
+
+# Verify the live Worker/UI/Gmail mailer agree on one protected recovery flow.
+worker = (ROOT / "cloudflare" / "worker.js").read_text(encoding="utf-8")
+app = (ROOT / "app.js").read_text(encoding="utf-8")
+mailer = (ROOT / "google-apps-script" / "novelty-delices-gmail-mailer.gs").read_text(encoding="utf-8")
+assert 'const ADMIN_EMAIL = "irched2521@gmail.com"' in worker
+assert "const adminEmail='irched2521@gmail.com'" in app
+assert "value=\"irched2521@gmail.com\" readonly" in app
+assert 'path === "/api/auth/forgot-password"' in worker
+assert 'path === "/api/auth/reset-password"' in worker
+assert 'String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,"0")' in worker
+assert 'now+600' in worker, "Recovery codes must expire after 10 minutes"
+assert 'recovery.attempts >= 5' in worker, "Recovery code attempts must be limited"
+assert 'session_version=session_version+1' in worker, "Password reset must invalidate existing sessions"
+assert 'DELETE FROM auth_recovery_codes WHERE email=?' in worker, "Recovery code must be single-use"
+assert "const ADMIN_EMAIL = 'irched2521@gmail.com'" in mailer
+assert "GmailApp.sendEmail(ADMIN_EMAIL" in mailer
+assert "noveltyAdminForgot" in app and "noveltyAdminReset" in app
+assert 'pattern="[0-9]{6}"' in app
+assert "/api/auth/forgot-password" in app and "/api/auth/reset-password" in app
+
 print("Admin reset test passed: authentication records cleared; all shop data preserved.")

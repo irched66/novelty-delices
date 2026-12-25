@@ -158,13 +158,12 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   const auth=document.createElement('div');auth.id='noveltyAdminAuth';auth.style.cssText='padding:14px;margin:12px 0;border:1px solid #d8c6b3;border-radius:12px;display:grid;gap:8px';
   auth.innerHTML=
    '<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" value="irched2521@gmail.com" readonly autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button><button class="btn ghost" id="noveltyShowForgot" type="button">نسيت كلمة المرور؟</button></form>'+
-   '<form id="noveltyAdminBootstrap" hidden style="display:grid;gap:8px"><strong>إنشاء حساب المشرف الأول</strong><label>البريد الرسمي<input name="email" type="email" value="irched2521@gmail.com" readonly></label><label>رمز الإعداد السري<input name="secret" type="password" autocomplete="off" required></label><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>إعادة كتابة كلمة المرور<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">إنشاء حساب المشرف</button></form>'+
    '<form id="noveltyAdminForgot" hidden style="display:grid;gap:8px"><strong>استعادة كلمة المرور</strong><p>سنرسل رابطاً آمناً لإعادة تعيين كلمة المرور إلى البريد الرسمي.</p><button class="btn primary" type="submit">إرسال رابط الاستعادة إلى البريد</button><button class="btn ghost" id="noveltyBackLogin" type="button">العودة لتسجيل الدخول</button></form>'+
    '<form id="noveltyAdminReset" hidden style="display:grid;gap:8px"><strong>تعيين كلمة مرور جديدة</strong><p>اختر كلمة مرور جديدة ثم أكدها لإتمام الاستعادة الآمنة.</p><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>تأكيد كلمة المرور<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">تثبيت كلمة المرور الجديدة</button></form>'+
    '<form id="noveltyAdminChange" hidden style="display:grid;gap:8px"><strong>تغيير كلمة المرور</strong><label>كلمة المرور الحالية<input name="currentPassword" type="password" autocomplete="current-password" required></label><label>كلمة المرور الجديدة<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>إعادة كتابة كلمة المرور الجديدة<input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="btn primary" type="submit">تأكيد تغيير كلمة المرور</button></form>'+
    '<small id="noveltyAdminStatus" role="status">الدخول مخصص للبريد الرسمي للمشرف.</small><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
   adminDrawer.insertBefore(auth,adminDrawer.children[1]||null);
-  const authViews=['noveltyAdminLogin','noveltyAdminBootstrap','noveltyAdminForgot','noveltyAdminReset','noveltyAdminChange'];
+  const authViews=['noveltyAdminLogin','noveltyAdminForgot','noveltyAdminReset','noveltyAdminChange'];
   const showAuthView=id=>authViews.forEach(view=>{const el=$('#'+view);if(el)el.hidden=view!==id;});
   const authStatus=$('#noveltyAdminStatus');
   const adminEmail='irched2521@gmail.com';
@@ -173,13 +172,6 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
    e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
    try{const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify({email:adminEmail,password:f.get('password')})});sessionStorage.setItem(tokenKey,d.token);showAuthView('noveltyAdminChange');authStatus.textContent='تم تسجيل الدخول. يمكنك إدارة المنصة وتغيير كلمة المرور عند الحاجة.';await loadAdmin();}
    catch(err){authStatus.textContent='تعذر الدخول: '+err.message;}
-   finally{b.disabled=false;}
-  };
-  $('#noveltyAdminBootstrap').onsubmit=async e=>{
-   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
-   if(f.get('password')!==f.get('confirmPassword')){authStatus.textContent='كلمتا المرور غير متطابقتين.';b.disabled=false;return;}
-   try{await api.request('/api/auth/bootstrap',{method:'POST',body:JSON.stringify({email:adminEmail,secret:f.get('secret'),password:f.get('password'),confirmPassword:f.get('confirmPassword')})});e.target.reset();showAuthView('noveltyAdminLogin');authStatus.textContent='تم إنشاء حساب المشرف. سجّل الدخول الآن.';}
-   catch(err){authStatus.textContent='تعذر إنشاء الحساب: '+err.message;}
    finally{b.disabled=false;}
   };
   $('#noveltyShowForgot').onclick=()=>showAuthView('noveltyAdminForgot');
@@ -212,8 +204,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   };
   $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);showAuthView('noveltyAdminLogin');authStatus.textContent='تم تسجيل الخروج.';};
   if(tokenExists())showAuthView('noveltyAdminChange');
-  else if(recoveryToken){$('#adminOverlay').classList.add('open');showAuthView('noveltyAdminReset');authStatus.textContent='تم فتح رابط الاستعادة الآمن. أدخل كلمة المرور الجديدة وأكدها.';}
-  else api.request('/api/health').then(data=>{if(Number(data.adminCount)===0){showAuthView('noveltyAdminBootstrap');authStatus.textContent='لا يوجد حساب مشرف بعد. أنشئ الحساب الرسمي الأول.';}else showAuthView('noveltyAdminLogin');}).catch(()=>showAuthView('noveltyAdminLogin'));
+  else if(recoveryToken){$('#adminOverlay').classList.add('open');showAuthView('noveltyAdminReset');authStatus.textContent='تم فتح الرابط الآمن. أدخل كلمة المرور الجديدة وأكدها.';}
+  else showAuthView('noveltyAdminLogin');
  }
  let editingProductId=null, cancelEditButton=null;
  async function loadAdmin(){

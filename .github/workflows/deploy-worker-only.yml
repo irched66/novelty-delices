@@ -28,11 +28,11 @@ jobs:
       CLOUDFLARE_MAILER_WEBHOOK_URL: ${{ secrets.CLOUDFLARE_MAILER_WEBHOOK_URL }}
       CLOUDFLARE_MAILER_WEBHOOK_KEY: ${{ secrets.CLOUDFLARE_MAILER_WEBHOOK_KEY }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Check Worker and storefront JavaScript syntax

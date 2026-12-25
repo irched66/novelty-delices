@@ -1,4 +1,4 @@
-name: Deploy NOVELTY DÉLICES Worker (no database changes)
+name: Deploy NOVELTY DÉLICES Worker (safe additive database setup)
 
 on:
   push:
@@ -39,10 +39,11 @@ jobs:
         run: |
           node --check worker.js
           node --check ../app.js
-      - name: Verify preview isolation and manual administrator reset safeguards
+      - name: Verify preview isolation, migrations, and administrator reset safeguards
         run: |
           python tests/validate-preview-isolation.py
           python tests/validate-admin-reset.py
+          python tests/validate-migrations.py
       - name: Verify Cloudflare and deployment secret values
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN" && exit 1)
@@ -68,7 +69,9 @@ jobs:
         run: |
           npx wrangler secret list --format json > /tmp/worker-secrets.json
           node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); const names=x.map(v=>v.name); const required=["SESSION_SECRET","IMAGEKIT_PRIVATE_KEY","MAILER_WEBHOOK_URL","MAILER_WEBHOOK_KEY"]; const missing=required.filter(n=>!names.includes(n)); if(missing.length) { console.error("Missing Worker secrets: "+missing.join(", ")); process.exit(1); } console.log("All required Worker secret names are present; values not displayed.");'
-      - name: Deploy Worker only (no D1 migrations)
+      - name: Apply safe additive D1 migrations required by authentication
+        run: npx wrangler d1 migrations apply novelty-delices --remote
+      - name: Deploy Worker after database schema is ready
         run: npx wrangler deploy
       - name: Verify API health
         run: |

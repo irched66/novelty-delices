@@ -24,6 +24,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Worker and storefront JavaScript syntax
+        run: |
+          node --check worker.js
+          node --check ../app.js
+      - name: Verify preview isolation and manual administrator reset safeguards
+        run: |
+          python tests/validate-preview-isolation.py
+          python tests/validate-admin-reset.py
       - name: Verify credentials
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN" && exit 1)

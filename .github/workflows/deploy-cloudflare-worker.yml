@@ -35,6 +35,8 @@ jobs:
         run: node --check app.js
       - name: Smoke-test additive D1 migrations
         run: python cloudflare/tests/validate-migrations.py
+      - name: Verify legacy administrator is reset without touching shop data
+        run: python cloudflare/tests/validate-admin-reset.py
       - name: Validate ImageKit media configuration
         run: python cloudflare/tests/validate-imagekit-media.py
 

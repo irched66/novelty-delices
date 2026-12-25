@@ -1,4 +1,4 @@
-name: Validate NOVELTY DÉLICES authentication
+name: Validate NOVELTY DÉLICES security and data safeguards
 
 on:
   push:
@@ -36,3 +36,7 @@ jobs:
         run: python cloudflare/tests/validate-migrations.py
       - name: Verify legacy administrator reset preserves all shop data
         run: python cloudflare/tests/validate-admin-reset.py
+      - name: Verify Pages preview isolation
+        run: python cloudflare/tests/validate-preview-isolation.py
+      - name: Validate ImageKit media configuration
+        run: python cloudflare/tests/validate-imagekit-media.py

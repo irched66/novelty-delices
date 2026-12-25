@@ -188,7 +188,7 @@ async function route(request, env, origin) {
     if (!input) return fail("Invalid request",400,origin);
     const email = clean(input.email,254).toLowerCase();
     if (email !== ADMIN_EMAIL) return response({ok:true,message:"If the administrator account exists, a verification code will be sent."},202,origin);
-    if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL) return fail("Email recovery is not configured on the server",503,origin);
+    if (!env.MAILER_WEBHOOK_URL) return fail("Email recovery is not configured: add MAILER_WEBHOOK_URL to Worker secrets",503,origin);
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
     const ipHash = b64url(await sha256("recovery:"+ip));
     const now = Math.floor(Date.now()/1000);

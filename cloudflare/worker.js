@@ -324,7 +324,25 @@ async function route(request, env, origin) {
       env.DB.prepare("UPDATE admins SET password_hash=?,salt=?,iterations=?,session_version=session_version+1 WHERE email=?").bind(hash,salt,ITERATIONS,ADMIN_EMAIL),
       env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL)
     ]);
-    return response({ok:true,message:"Password reset successfully. Sign in with your new password."},200,origin);
+    let notificationSent=false;
+    if (env.MAILER_WEBHOOK_URL && env.MAILER_WEBHOOK_KEY) {
+      try {
+        const mailerUrl=new URL(env.MAILER_WEBHOOK_URL);
+        mailerUrl.searchParams.set("key",env.MAILER_WEBHOOK_KEY);
+        const mail=await fetch(mailerUrl.toString(),{
+          method:"POST",
+          headers:{"content-type":"application/json"},
+          body:JSON.stringify({
+            subject:"NOVELTY DÉLICES — تم تغيير كلمة مرور المشرف",
+            text:"تم تغيير كلمة مرور حساب المشرف الرسمي في NOVELTY DÉLICES بنجاح. إذا لم تقم بهذا التغيير، يرجى التواصل فوراً مع مسؤول المنصة.",
+            html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>NOVELTY DÉLICES</h2><p>تم تغيير كلمة مرور حساب المشرف الرسمي بنجاح.</p><p>إذا لم تقم بهذا التغيير، يرجى التواصل فوراً مع مسؤول المنصة.</p></div>"
+          })
+        });
+        const mailResult=await mail.json().catch(()=>null);
+        notificationSent=mail.ok && mailResult?.ok===true;
+      } catch (_) { notificationSent=false; }
+    }
+    return response({ok:true,notificationSent,message:"Password reset successfully. Sign in with your new password."},200,origin);
   }
   if (path === "/api/auth/change-password" && request.method === "POST") {
     const input = await body(request);

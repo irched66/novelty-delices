@@ -176,21 +176,79 @@ async function route(request, env, origin) {
     const r = await env.DB.prepare("SELECT COUNT(*) AS admins FROM admins").first();
     return response({ok:true,service:"NOVELTY DÉLICES API",adminCount:r.admins},200,origin);
   }
-  if (path === "/api/auth/bootstrap" && request.method === "POST") {
+  if (path === "/api/auth/bootstrap-request" && request.method === "POST") {
     const input = await body(request);
-    if (!input || !env.BOOTSTRAP_SECRET) return fail("Bootstrap is not configured",503,origin);
+    if (!input) return fail("Invalid request",400,origin);
     const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM admins").first();
     if (count.n !== 0) return fail("Initial setup is already closed",409,origin);
-    if (clean(input.secret,300) !== env.BOOTSTRAP_SECRET) return fail("Invalid setup secret",403,origin);
-    const email = clean(input.email,254).toLowerCase(), password = String(input.password || ""), confirmation = String(input.confirmPassword || "");
+    if (!env.MAILER_WEBHOOK_URL || !env.MAILER_WEBHOOK_KEY || !env.SESSION_SECRET) return fail("Email verification is not configured",503,origin);
+    const email = clean(input.email,254).toLowerCase();
+    if (email !== ADMIN_EMAIL) return response({ok:true,message:"If the official administrator address is used, a verification code will be sent."},202,origin);
+    const ip = request.headers.get("cf-connecting-ip") || "unknown";
+    const ipHash = b64url(await sha256("bootstrap:"+ip));
+    const now = Math.floor(Date.now()/1000);
+    const rate = await env.DB.prepare("SELECT window_started_at,attempts FROM auth_recovery_limits WHERE ip_hash=?").bind(ipHash).first();
+    if (rate && now-rate.window_started_at < 3600 && rate.attempts >= 3) return fail("Too many setup-code requests. Try again later.",429,origin);
+    if (!rate || now-rate.window_started_at >= 3600) {
+      await env.DB.prepare("INSERT INTO auth_recovery_limits(ip_hash,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET window_started_at=excluded.window_started_at,attempts=1").bind(ipHash,now).run();
+    } else {
+      await env.DB.prepare("UPDATE auth_recovery_limits SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
+    }
+    const previousCode = await env.DB.prepare("SELECT created_at FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
+    if (previousCode && now-previousCode.created_at < 60) return fail("Please wait before requesting another code.",429,origin);
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,"0");
+    const codeHash = b64url(await sha256("bootstrap:"+ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET));
+    await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+    await env.DB.prepare("INSERT INTO auth_recovery_codes(email,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,0,?)")
+      .bind(ADMIN_EMAIL,codeHash,now+600,now).run();
+    const mailerUrl = new URL(env.MAILER_WEBHOOK_URL);
+    mailerUrl.searchParams.set("key", env.MAILER_WEBHOOK_KEY);
+    const mail = await fetch(mailerUrl.toString(),{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({
+        subject:"NOVELTY DÉLICES — رمز إنشاء حساب المشرف الأول",
+        text:"رمز التحقق لإنشاء حساب المشرف الأول في NOVELTY DÉLICES هو: "+code+"\nصلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب إنشاء الحساب فتجاهل هذه الرسالة.",
+        html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>NOVELTY DÉLICES</h2><p>رمز التحقق لإنشاء حساب المشرف الأول:</p><p style=\"font-size:30px;font-weight:bold;letter-spacing:8px\">"+code+"</p><p>صلاحية الرمز 10 دقائق ويُستخدم مرة واحدة.</p></div>"
+      })
+    });
+    const mailResult = await mail.json().catch(()=>null);
+    if (!mail.ok || mailResult?.ok !== true) {
+      await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("The verification email could not be sent. Check the Gmail mailer webhook configuration.",502,origin);
+    }
+    return response({ok:true,message:"A verification code has been sent to the administrator email."},202,origin);
+  }
+  if (path === "/api/auth/bootstrap" && request.method === "POST") {
+    const input = await body(request);
+    if (!input || !env.SESSION_SECRET) return fail("Bootstrap verification is not configured",503,origin);
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM admins").first();
+    if (count.n !== 0) return fail("Initial setup is already closed",409,origin);
+    const email = clean(input.email,254).toLowerCase(), code = clean(input.code,6);
+    const password = String(input.password || ""), confirmation = String(input.confirmPassword || "");
     if (email !== ADMIN_EMAIL) return fail("Only the approved administrator email can be used",400,origin);
+    if (!/^\d{6}$/.test(code)) return fail("Invalid or expired verification code",400,origin);
     if (password.length < 12 || password.length > 128) return fail("Password must be between 12 and 128 characters",400,origin);
     if (password !== confirmation) return fail("Password confirmation does not match",400,origin);
+    const recovery = await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
+    const now = Math.floor(Date.now()/1000);
+    if (!recovery || recovery.expires_at < now || recovery.attempts >= 5) {
+      await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("Invalid or expired verification code",400,origin);
+    }
+    const candidate = b64url(await sha256("bootstrap:"+ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET));
+    if (candidate !== recovery.code_hash) {
+      await env.DB.prepare("UPDATE auth_recovery_codes SET attempts=attempts+1 WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("Invalid or expired verification code",400,origin);
+    }
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
     const hash = await passwordHash(password,salt);
-    const created=await env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM admins)")
-      .bind(id(),ADMIN_EMAIL,hash,salt,ITERATIONS).run();
-    if (!created.meta.changes) return fail("Initial setup is already closed",409,origin);
+    const results = await env.DB.batch([
+      env.DB.prepare("INSERT INTO admins (id,email,password_hash,salt,iterations) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM admins)")
+        .bind(id(),ADMIN_EMAIL,hash,salt,ITERATIONS),
+      env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL)
+    ]);
+    if (!results[0]?.meta?.changes) return fail("Initial setup is already closed",409,origin);
     return response({ok:true,message:"Admin created. Sign in now."},201,origin);
   }
   if (path === "/api/auth/forgot-password" && request.method === "POST") {

@@ -27,4 +27,12 @@ assert not (ROOT / "cloudflare" / "migrations" / "zzzz_reset_legacy_admin_accoun
     "Administrator reset must not run automatically during normal deployment"
 )
 
+# First administrator setup is verified by a one-time email code, not a hidden repository secret.
+assert 'path === "/api/auth/bootstrap-request"' in worker
+assert 'sha256("bootstrap:"+ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET)' in worker
+assert 'name="code"' in app
+assert "noveltyBootstrapSendCode" in app
+assert "/api/auth/bootstrap-request" in app
+assert "secret:f.get('secret')" not in app
+
 print("Preview isolation checks passed: Pages previews are read-only and admin reset is manual.")

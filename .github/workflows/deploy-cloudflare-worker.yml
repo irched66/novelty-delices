@@ -54,7 +54,6 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_MAILER_WEBHOOK_URL: ${{ secrets.CLOUDFLARE_MAILER_WEBHOOK_URL }}
       CLOUDFLARE_MAILER_WEBHOOK_KEY: ${{ secrets.CLOUDFLARE_MAILER_WEBHOOK_KEY }}
-      CLOUDFLARE_BOOTSTRAP_SECRET: ${{ secrets.CLOUDFLARE_BOOTSTRAP_SECRET }}
       CLOUDFLARE_SESSION_SECRET: ${{ secrets.CLOUDFLARE_SESSION_SECRET }}
     steps:
       - uses: actions/checkout@v4
@@ -67,9 +66,6 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "Missing repository secret CLOUDFLARE_ACCOUNT_ID" && exit 1)
           test -n "$CLOUDFLARE_MAILER_WEBHOOK_URL" || (echo "Missing CLOUDFLARE_MAILER_WEBHOOK_URL" && exit 1)
           test -n "$CLOUDFLARE_MAILER_WEBHOOK_KEY" || (echo "Missing CLOUDFLARE_MAILER_WEBHOOK_KEY" && exit 1)
-          test -n "$CLOUDFLARE_BOOTSTRAP_SECRET" || (echo "Missing repository secret CLOUDFLARE_BOOTSTRAP_SECRET" && exit 1)
-          test "${#CLOUDFLARE_BOOTSTRAP_SECRET}" -ge 18 || (echo "CLOUDFLARE_BOOTSTRAP_SECRET must be at least 18 characters" && exit 1)
-          test "${#CLOUDFLARE_BOOTSTRAP_SECRET}" -le 20 || (echo "CLOUDFLARE_BOOTSTRAP_SECRET must be no more than 20 characters" && exit 1)
           test -n "$CLOUDFLARE_SESSION_SECRET" || (echo "Missing repository secret CLOUDFLARE_SESSION_SECRET" && exit 1)
           test "${#CLOUDFLARE_SESSION_SECRET}" -ge 18 || (echo "CLOUDFLARE_SESSION_SECRET must be at least 18 characters" && exit 1)
           test "${#CLOUDFLARE_SESSION_SECRET}" -le 20 || (echo "CLOUDFLARE_SESSION_SECRET must be no more than 20 characters" && exit 1)
@@ -81,7 +77,6 @@ jobs:
           node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); if(!x.some(v=>v.name==="IMAGEKIT_PRIVATE_KEY")) { console.error("Missing existing Worker secret IMAGEKIT_PRIVATE_KEY"); process.exit(1); } console.log("Existing ImageKit private key secret is present; value not displayed.");'
       - name: Configure Worker authentication and Gmail recovery secrets
         run: |
-          printf '%s' "$CLOUDFLARE_BOOTSTRAP_SECRET" | npx wrangler secret put BOOTSTRAP_SECRET
           printf '%s' "$CLOUDFLARE_SESSION_SECRET" | npx wrangler secret put SESSION_SECRET
           printf '%s' "$CLOUDFLARE_MAILER_WEBHOOK_URL" | npx wrangler secret put MAILER_WEBHOOK_URL
           printf '%s' "$CLOUDFLARE_MAILER_WEBHOOK_KEY" | npx wrangler secret put MAILER_WEBHOOK_KEY
@@ -92,7 +87,7 @@ jobs:
       - name: Verify required Worker integrations are configured (names only)
         run: |
           npx wrangler secret list --format json > /tmp/worker-secrets.json
-          node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); const names=x.map(v=>v.name); const required=["BOOTSTRAP_SECRET","SESSION_SECRET","MAILER_WEBHOOK_URL","MAILER_WEBHOOK_KEY","IMAGEKIT_PRIVATE_KEY"]; const missing=required.filter(n=>!names.includes(n)); if(missing.length) { console.error("Missing Worker secrets: "+missing.join(", ")); process.exit(1); } console.log("All required Worker secret names are present; values not displayed.");'
+          node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); const names=x.map(v=>v.name); const required=["SESSION_SECRET","MAILER_WEBHOOK_URL","MAILER_WEBHOOK_KEY","IMAGEKIT_PRIVATE_KEY"]; const missing=required.filter(n=>!names.includes(n)); if(missing.length) { console.error("Missing Worker secrets: "+missing.join(", ")); process.exit(1); } console.log("All required Worker secret names are present; values not displayed.");'
       - name: Verify deployed Worker and public API
         run: |
           API="https://novelty-delices-api.irched2521.workers.dev"

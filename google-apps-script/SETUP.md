@@ -21,7 +21,7 @@
 - `CLOUDFLARE_MAILER_WEBHOOK_KEY`: نفس القيمة تماماً الموجودة في Script Property `WEBHOOK_KEY`.
 - `CLOUDFLARE_BOOTSTRAP_SECRET`: سر إعداد أول حساب، بطول 18 إلى 20 حرفاً.
 - `CLOUDFLARE_SESSION_SECRET`: سر جلسات مستقل، بطول 18 إلى 20 حرفاً.
-- `CLOUDFLARE_IMAGEKIT_PRIVATE_KEY`: مفتاح ImageKit الخاص الحالي.
+- لا تضف مفتاح ImageKit إلى GitHub Actions. يجب أن يبقى `IMAGEKIT_PRIVATE_KEY` محفوظاً كسرّ داخل Cloudflare Worker؛ يتحقق النشر من وجود اسمه فقط ولا يقرأ قيمته أو يطبعها.
 
 لا تستخدم القيمة نفسها لـ `BOOTSTRAP_SECRET` و `SESSION_SECRET`. لا ترسل هذه القيم في المحادثات أو تضعها في الكود.
 

@@ -6,8 +6,9 @@ worker = (root / "worker.js").read_text(encoding="utf-8")
 config = tomllib.loads((root / "wrangler.toml").read_text(encoding="utf-8"))
 
 assert not config.get("r2_buckets"), "NOVELTY DÉLICES must not require a paid/absent R2 bucket"
-assert config.get("vars", {}).get("IMAGEKIT_URL_ENDPOINT") == "https://ik.imagekit.io/anrshmagazine2026", (
-    "Worker must use the configured ImageKit delivery endpoint"
+endpoint = config.get("vars", {}).get("IMAGEKIT_URL_ENDPOINT", "")
+assert endpoint == "https://ik.imagekit.io/noveltydelices", (
+    "Worker must use the NOVELTY DÉLICES ImageKit delivery endpoint"
 )
 assert "env.IMAGEKIT_PRIVATE_KEY" in worker, "ImageKit private key must be read only from Worker secrets"
 assert "https://upload.imagekit.io/api/v1/files/upload" in worker, "New uploads must use ImageKit's upload API"

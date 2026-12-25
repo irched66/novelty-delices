@@ -25,3 +25,7 @@ jobs:
         run: python cloudflare/tests/validate-migrations.py
       - name: Validate ImageKit media wiring
         run: python cloudflare/tests/validate-imagekit-media.py
+      - name: Verify administrator reset is manual and shop data is preserved
+        run: python cloudflare/tests/validate-admin-reset.py
+      - name: Verify Pages previews are read-only
+        run: python cloudflare/tests/validate-preview-isolation.py

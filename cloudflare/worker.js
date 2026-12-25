@@ -9,6 +9,9 @@ const ALLOWED_ORIGINS = new Set([
 function isAllowedOrigin(origin) {
   return ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.novelty-delices\.pages\.dev$/i.test(origin);
 }
+function isPreviewOrigin(origin) {
+  return /^https:\/\/[a-z0-9-]+\.novelty-delices\.pages\.dev$/i.test(origin) && !ALLOWED_ORIGINS.has(origin);
+}
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
 const ADMIN_EMAIL = "irched2521@gmail.com";
@@ -116,6 +119,13 @@ async function route(request, env, origin) {
     "access-control-allow-origin":origin,"access-control-allow-credentials":"true",
     "access-control-allow-headers":"content-type, authorization","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","vary":"Origin"
   }});
+  // Branch previews share the production API only for public, read-only content.
+  // Authentication, orders, review submissions, analytics and every mutation are denied.
+  if (isPreviewOrigin(origin)) {
+    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews"].includes(path);
+    const mediaRead = path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD");
+    if (!publicRead && !mediaRead) return fail("This deployment is a read-only preview. Administration and writes are disabled.",403,origin);
+  }
   if (!env.DB) return fail("D1 binding DB is missing",500,origin);
 
   if (path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
@@ -208,7 +218,13 @@ async function route(request, env, origin) {
     await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
     await env.DB.prepare("INSERT INTO auth_recovery_codes(email,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,0,?)")
       .bind(ADMIN_EMAIL,codeHash,now+600,now).run();
-    const mail = await fetch(env.MAILER_WEBHOOK_URL,{
+    if (!env.MAILER_WEBHOOK_KEY) {
+      await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("Email recovery is not configured: add MAILER_WEBHOOK_KEY to Worker secrets",503,origin);
+    }
+    const mailerUrl = new URL(env.MAILER_WEBHOOK_URL);
+    mailerUrl.searchParams.set("key", env.MAILER_WEBHOOK_KEY);
+    const mail = await fetch(mailerUrl.toString(),{
       method:"POST",
       headers:{"content-type":"application/json"},
       body:JSON.stringify({

@@ -198,16 +198,27 @@ async function route(request, env, origin) {
     const codeHash = b64url(await sha256("bootstrap:"+ADMIN_EMAIL+":"+code+":"+env.SESSION_SECRET));
     await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
     await env.DB.prepare("INSERT INTO auth_recovery_codes(email,code_hash,expires_at,attempts,created_at) VALUES(?,?,?,0,?)").bind(ADMIN_EMAIL,codeHash,now+600,now).run();
-    const mailerUrl = new URL(env.MAILER_WEBHOOK_URL); mailerUrl.searchParams.set("key",env.MAILER_WEBHOOK_KEY);
-    const mail = await fetch(mailerUrl.toString(),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
-      subject:"NOVELTY DÉLICES — رمز إنشاء حساب المشرف الأول",
-      text:"رمز التحقق لإنشاء حساب المشرف الأول في NOVELTY DÉLICES هو: "+code+"\nصلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب إنشاء الحساب فتجاهل هذه الرسالة.",
-      html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>NOVELTY DÉLICES</h2><p>رمز التحقق لإنشاء حساب المشرف الأول:</p><p style=\"font-size:30px;font-weight:bold;letter-spacing:8px\">"+code+"</p><p>صلاحية الرمز 10 دقائق ويُستخدم مرة واحدة.</p></div>"
-    })});
-    const mailResult = await mail.json().catch(()=>null);
-    if (!mail.ok || mailResult?.ok !== true) {
+    let mail;
+    let mailResult = null;
+    try {
+      const mailerUrl = new URL(env.MAILER_WEBHOOK_URL);
+      if (mailerUrl.protocol !== "https:") throw new Error("Mailer URL must use HTTPS");
+      mailerUrl.searchParams.set("key",env.MAILER_WEBHOOK_KEY);
+      mail = await fetch(mailerUrl.toString(),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+        subject:"NOVELTY DÉLICES — رمز إنشاء حساب المشرف الأول",
+        text:"رمز التحقق لإنشاء حساب المشرف الأول في NOVELTY DÉLICES هو: "+code+"\nصلاحية الرمز 10 دقائق ويُستخدم مرة واحدة. إذا لم تطلب إنشاء الحساب فتجاهل هذه الرسالة.",
+        html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif\"><h2>NOVELTY DÉLICES</h2><p>رمز التحقق لإنشاء حساب المشرف الأول:</p><p style=\"font-size:30px;font-weight:bold;letter-spacing:8px\">"+code+"</p><p>صلاحية الرمز 10 دقائق ويُستخدم مرة واحدة.</p></div>"
+      })});
+      mailResult = await mail.json().catch(()=>null);
+    } catch (mailerError) {
+      console.error("NOVELTY mailer request failed", {reason:String(mailerError?.message || mailerError)});
       await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
-      return fail("The verification email could not be sent. Check the Gmail mailer webhook configuration.",502,origin);
+      return fail("Mailer connection failed. Check that the NOVELTY mailer URL is the active ANRSH MAGAZINE Web App URL ending in /exec.",502,origin);
+    }
+    if (!mail.ok || mailResult?.ok !== true) {
+      console.error("NOVELTY mailer rejected request", {status:mail.status, responseOk:mailResult?.ok === true});
+      await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
+      return fail("Mailer did not confirm delivery. Verify the ANRSH MAGAZINE mailer deployment and webhook key.",502,origin);
     }
     return response({ok:true,message:"A verification code has been sent to the administrator email."},202,origin);
   }

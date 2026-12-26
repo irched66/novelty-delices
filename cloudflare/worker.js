@@ -220,7 +220,7 @@ async function route(request, env, origin) {
     const password = String(input.password || ""), confirmation = String(input.confirmPassword || "");
     if (email !== ADMIN_EMAIL) return fail("Only the approved administrator email can be used",400,origin);
     if (!/^\d{6}$/.test(code)) return fail("Invalid or expired verification code",400,origin);
-    if (password.length < 12 || password.length > 128) return fail("Password must be between 12 and 128 characters",400,origin);
+    if (password.length < 18 || password.length > 20) return fail("Password must be between 18 and 20 characters",400,origin);
     if (password !== confirmation) return fail("Password confirmation does not match",400,origin);
     const recovery = await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
     const now = Math.floor(Date.now()/1000);
@@ -294,7 +294,7 @@ async function route(request, env, origin) {
     const email = clean(input.email,254).toLowerCase(), code = clean(input.code,6);
     const password = String(input.password||""), confirmation = String(input.confirmPassword||"");
     if (email !== ADMIN_EMAIL) return fail("Invalid or expired verification code",400,origin);
-    if (password.length < 12 || password.length > 128) return fail("Password must be between 12 and 128 characters",400,origin);
+    if (password.length < 18 || password.length > 20) return fail("Password must be between 18 and 20 characters",400,origin);
     if (password !== confirmation) return fail("Password confirmation does not match",400,origin);
     if (!/^\d{6}$/.test(code)) return fail("Invalid or expired verification code",400,origin);
     const recovery = await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).first();
@@ -342,7 +342,7 @@ async function route(request, env, origin) {
     if (!current || await passwordHash(String(input.currentPassword||""),current.salt,current.iterations) !== current.password_hash)
       return fail("Current password is incorrect",401,origin);
     const password = String(input.password||""), confirmation = String(input.confirmPassword||"");
-    if (password.length < 12 || password.length > 128) return fail("Password must be between 12 and 128 characters",400,origin);
+    if (password.length < 18 || password.length > 20) return fail("Password must be between 18 and 20 characters",400,origin);
     if (password !== confirmation) return fail("Password confirmation does not match",400,origin);
     if (password === String(input.currentPassword||"")) return fail("Choose a different password",400,origin);
     const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));

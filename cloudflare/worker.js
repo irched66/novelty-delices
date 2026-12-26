@@ -217,6 +217,7 @@ async function route(request, env, origin) {
     const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM admins").first();
     if (count.n !== 0) return fail("Initial setup is already closed",409,origin);
     const email = clean(input.email,254).toLowerCase(), code = clean(input.code,6);
+    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return fail("Password recovery is not configured correctly",503,origin);
     const password = String(input.password || ""), confirmation = String(input.confirmPassword || "");
     if (email !== ADMIN_EMAIL) return fail("Only the approved administrator email can be used",400,origin);
     if (!/^\d{6}$/.test(code)) return fail("Invalid or expired verification code",400,origin);
@@ -246,7 +247,7 @@ async function route(request, env, origin) {
     if (!input) return fail("Invalid request",400,origin);
     const email = clean(input.email,254).toLowerCase();
     if (email !== ADMIN_EMAIL) return response({ok:true,message:"If the administrator account exists, a verification code will be sent."},202,origin);
-    if (!env.MAILER_WEBHOOK_URL) return fail("Email recovery is not configured: add MAILER_WEBHOOK_URL to Worker secrets",503,origin);
+    if (!env.MAILER_WEBHOOK_URL || !env.MAILER_WEBHOOK_KEY) return fail("Email recovery is not configured: add MAILER_WEBHOOK_URL and MAILER_WEBHOOK_KEY to Worker secrets",503,origin);
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
     const ipHash = b64url(await sha256("recovery:"+ip));
     const now = Math.floor(Date.now()/1000);
@@ -370,7 +371,7 @@ async function route(request, env, origin) {
     if (!admin || await passwordHash(String(input.password||""),admin.salt,admin.iterations) !== admin.password_hash)
       return fail("Email or password is incorrect",401,origin);
     await env.DB.prepare("DELETE FROM auth_attempts WHERE ip_hash=?").bind(ipHash).run();
-    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 18 || env.SESSION_SECRET.length > 20) return fail("Session secret must be between 18 and 20 characters",503,origin);
+    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return fail("Session signing key is not configured correctly",503,origin);
     const token = await sign({sub:admin.id,email:admin.email,sv:Number(admin.session_version||0),exp:now+SESSION_TTL},env.SESSION_SECRET);
     return response({ok:true,token,expiresIn:SESSION_TTL,admin:{email:admin.email}},200,origin);
   }

@@ -50,7 +50,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN" && exit 1)
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "Missing CLOUDFLARE_ACCOUNT_ID" && exit 1)
           test -n "$CLOUDFLARE_SESSION_SECRET" || (echo "Missing CLOUDFLARE_SESSION_SECRET" && exit 1)
-          test "${#CLOUDFLARE_SESSION_SECRET}" -ge 18 && test "${#CLOUDFLARE_SESSION_SECRET}" -le 20 || (echo "CLOUDFLARE_SESSION_SECRET must be 18–20 characters" && exit 1)
+          test "${#CLOUDFLARE_SESSION_SECRET}" -ge 32 || (echo "CLOUDFLARE_SESSION_SECRET must be at least 32 characters" && exit 1)
           test -n "$CLOUDFLARE_MAILER_WEBHOOK_URL" || (echo "Missing CLOUDFLARE_MAILER_WEBHOOK_URL" && exit 1)
           test -n "$CLOUDFLARE_MAILER_WEBHOOK_KEY" || (echo "Missing CLOUDFLARE_MAILER_WEBHOOK_KEY" && exit 1)
       - name: Check Worker syntax

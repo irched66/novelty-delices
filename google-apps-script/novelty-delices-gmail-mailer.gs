@@ -1,5 +1,9 @@
 const ADMIN_EMAIL = 'anrsh1994@gmail.com';
 
+function doGet() {
+  return output_({ ok: true, service: 'NOVELTY DÉLICES MAILER' });
+}
+
 function doPost(e) {
   try {
     const expected = PropertiesService.getScriptProperties().getProperty('WEBHOOK_KEY') || '';

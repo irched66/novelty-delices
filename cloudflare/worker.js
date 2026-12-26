@@ -295,6 +295,7 @@ async function route(request, env, origin) {
     const email = clean(input.email,254).toLowerCase(), code = clean(input.code,6);
     const password = String(input.password||""), confirmation = String(input.confirmPassword||"");
     if (email !== ADMIN_EMAIL) return fail("Invalid or expired verification code",400,origin);
+    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return fail("Password recovery is not configured correctly",503,origin);
     if (password.length < 18 || password.length > 20) return fail("Password must be between 18 and 20 characters",400,origin);
     if (password !== confirmation) return fail("Password confirmation does not match",400,origin);
     if (!/^\d{6}$/.test(code)) return fail("Invalid or expired verification code",400,origin);

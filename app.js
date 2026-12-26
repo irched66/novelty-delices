@@ -238,7 +238,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   };
   $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);auth.hidden=false;showAuthView('noveltyAdminLogin');authStatus.textContent='تم تسجيل الخروج.';};
   if(tokenExists()){auth.hidden=true;$('#noveltyAdminLogout').hidden=false;}
-  else api.request('/api/health').then(data=>{if(Number(data.adminCount)===0){showAuthView('noveltyAdminBootstrap');authStatus.textContent='لا يوجد حساب مشرف بعد. أنشئ الحساب الرسمي الأول عبر رمز يصل إلى بريدك.';}else showAuthView('noveltyAdminLogin');}).catch(()=>showAuthView('noveltyAdminLogin'));
+  else api.request('/api/health').then(data=>{if(Number(data.adminCount)===0){showAuthView('noveltyAdminBootstrap');authStatus.textContent='لا يوجد حساب مشرف بعد. أنشئ الحساب الرسمي الأول عبر رمز يصل إلى بريدك.';}else showAuthView('noveltyAdminLogin');}).catch(()=>{showAuthView('noveltyAdminBootstrap');authStatus.textContent='تعذر التحقق من حالة حساب المشرف. يمكنك طلب إعداد الحساب الأول؛ وسيمنع الخادم ذلك تلقائياً إذا كان حساب موجود بالفعل.';});
 
  }
  let editingProductId=null, cancelEditButton=null;

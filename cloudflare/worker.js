@@ -246,7 +246,7 @@ async function route(request, env, origin) {
     if (!input) return fail("Invalid request",400,origin);
     const email = clean(input.email,254).toLowerCase();
     if (email !== ADMIN_EMAIL) return response({ok:true,message:"If the administrator account exists, a verification code will be sent."},202,origin);
-    if (!env.MAILER_WEBHOOK_URL) return fail("Email recovery is not configured: add MAILER_WEBHOOK_URL to Worker secrets",503,origin);
+    if (!env.MAILER_WEBHOOK_URL || !env.MAILER_WEBHOOK_KEY) return fail("Email recovery is not configured: add MAILER_WEBHOOK_URL and MAILER_WEBHOOK_KEY to Worker secrets",503,origin);
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
     const ipHash = b64url(await sha256("recovery:"+ip));
     const now = Math.floor(Date.now()/1000);
@@ -294,6 +294,7 @@ async function route(request, env, origin) {
     const email = clean(input.email,254).toLowerCase(), code = clean(input.code,6);
     const password = String(input.password||""), confirmation = String(input.confirmPassword||"");
     if (email !== ADMIN_EMAIL) return fail("Invalid or expired verification code",400,origin);
+    if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return fail("Password recovery is not configured correctly",503,origin);
     if (password.length < 18 || password.length > 20) return fail("Password must be between 18 and 20 characters",400,origin);
     if (password !== confirmation) return fail("Password confirmation does not match",400,origin);
     if (!/^\d{6}$/.test(code)) return fail("Invalid or expired verification code",400,origin);

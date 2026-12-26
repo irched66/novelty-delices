@@ -63,14 +63,13 @@ jobs:
         run: |
           npx wrangler secret list --format json > /tmp/worker-secrets.json
           node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); if(!x.some(v=>v.name==="IMAGEKIT_PRIVATE_KEY")) { console.error("Missing existing Worker secret IMAGEKIT_PRIVATE_KEY"); process.exit(1); } console.log("Existing ImageKit private key secret is present; value not displayed.");'
-      - name: Derive strong Worker session signing key
+      - name: Configure Worker authentication and Gmail recovery secrets
         run: |
           SESSION_SECRET_DERIVED=$(printf '%s' "$CLOUDFLARE_SESSION_SECRET" | sha256sum | cut -d ' ' -f1)
           test "${#SESSION_SECRET_DERIVED}" -eq 64
-          echo "SESSION_SECRET_DERIVED=$SESSION_SECRET_DERIVED" >> "$GITHUB_ENV"
-      - name: Configure Worker authentication and Gmail recovery secrets
-        run: |
+          echo "::add-mask::$SESSION_SECRET_DERIVED"
           printf '%s' "$SESSION_SECRET_DERIVED" | npx wrangler secret put SESSION_SECRET
+          unset SESSION_SECRET_DERIVED
           printf '%s' "$CLOUDFLARE_MAILER_WEBHOOK_URL" | npx wrangler secret put MAILER_WEBHOOK_URL
           printf '%s' "$CLOUDFLARE_MAILER_WEBHOOK_KEY" | npx wrangler secret put MAILER_WEBHOOK_KEY
       - name: Verify required Worker secret names (values never displayed)

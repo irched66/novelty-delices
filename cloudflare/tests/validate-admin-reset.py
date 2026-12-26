@@ -76,4 +76,8 @@ assert "noveltyAdminForgot" in app and "noveltyAdminReset" in app
 assert 'pattern="[0-9]{6}"' in app
 assert "/api/auth/forgot-password" in app and "/api/auth/reset-password" in app
 
-print("Admin reset test passed: authentication records cleared; all shop data preserved.")
+assert worker.count("password.length < 18 || password.length > 20") >= 3, "All password creation/reset/change paths must enforce 18–20 characters"
+assert "Password must be between 18 and 20 characters" in worker
+assert 'minlength="18" maxlength="20"' in app, "Password forms must enforce 18–20 characters"
+
+print("Admin reset test passed: authentication records cleared; all shop data preserved; password policy is 18–20 characters.")

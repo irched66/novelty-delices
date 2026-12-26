@@ -14,7 +14,7 @@ function isPreviewOrigin(origin) {
 }
 const SESSION_TTL = 60 * 60 * 12;
 const ITERATIONS = 210000;
-const ADMIN_EMAIL = "anrsh1994@gmail.com";
+const ADMIN_EMAIL = "irched2521@gmail.com";
 
 function response(data, status = 200, origin = DEFAULT_ORIGIN, extra = {}) {
   return new Response(JSON.stringify(data), { status, headers: {

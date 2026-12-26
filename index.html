@@ -32,13 +32,13 @@
 </form>
 <form id="resetForm" class="view" hidden>
 <strong>تعيين كلمة مرور جديدة</strong>
-<p class="hint">أدخل رمز التحقق الذي وصلك عبر البريد، ثم اختر كلمة مرور من 18 إلى 20 حرفاً.</p>
+<p class="hint">أدخل رمز التحقق الذي وصلك عبر البريد، ثم اختر كلمة المرور التي تناسبك.</p>
 <label for="code">رمز التحقق (6 أرقام)</label>
 <input id="code" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required>
 <label for="newPassword">كلمة المرور الجديدة</label>
-<input id="newPassword" type="password" minlength="18" maxlength="20" autocomplete="new-password" required>
+<input id="newPassword" type="password" autocomplete="new-password" required>
 <label for="confirmPassword">تأكيد كلمة المرور</label>
-<input id="confirmPassword" type="password" minlength="18" maxlength="20" autocomplete="new-password" required>
+<input id="confirmPassword" type="password" autocomplete="new-password" required>
 <button id="resetButton" type="submit">تأكيد وتغيير كلمة المرور</button>
 <button id="resendCode" class="secondary" type="button">إعادة إرسال الرمز</button>
 <button id="backLogin2" class="secondary" type="button">العودة لتسجيل الدخول</button>

@@ -1,4 +1,4 @@
-const ADMIN_EMAIL = 'anrsh1994@gmail.com';
+const ADMIN_EMAIL = 'irched2521@gmail.com';
 
 function doGet() {
   return output_({ ok: true, service: 'NOVELTY DÉLICES MAILER' });

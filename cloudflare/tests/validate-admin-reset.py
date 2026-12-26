@@ -76,8 +76,17 @@ assert "noveltyAdminForgot" in app and "noveltyAdminReset" in app
 assert 'pattern="[0-9]{6}"' in app
 assert "/api/auth/forgot-password" in app and "/api/auth/reset-password" in app
 
-assert worker.count("password.length < 18 || password.length > 20") >= 3, "All password creation/reset/change paths must enforce 18–20 characters"
-assert "Password must be between 18 and 20 characters" in worker
-assert 'minlength="18" maxlength="20"' in app, "Password forms must enforce 18–20 characters"
+# Password length is deliberately user-chosen: require a non-empty value and
+# matching confirmation, but do not impose an application-level min/max.
+assert worker.count('if (!password) return fail("Password is required",400,origin);') >= 3, (
+    "Setup, recovery, and password-change paths must reject an empty password"
+)
+assert worker.count('if (password !== confirmation) return fail("Password confirmation does not match",400,origin);') >= 3, (
+    "Setup, recovery, and password-change paths must verify password confirmation"
+)
+assert "password.length <" not in worker and "password.length >" not in worker
+assert "Password must be between 18 and 20 characters" not in worker
+assert 'minlength="18"' not in app and 'maxlength="20"' not in app
+assert 'name="password" type="password"' in app and 'name="confirmPassword" type="password"' in app
 
-print("Admin reset test passed: authentication records cleared; all shop data preserved; password policy is 18–20 characters.")
+print("Admin reset test passed: authentication records cleared; all shop data preserved; password length is user-chosen with required confirmation.")

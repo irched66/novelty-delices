@@ -27,9 +27,9 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE novelty_analytics_visits (visitor_id TEXT, visit_date TEXT);
 CREATE TABLE novelty_analytics_downloads (id TEXT PRIMARY KEY, resource TEXT NOT NULL);
 INSERT INTO admins(id,email,password_hash,salt,iterations) VALUES
- ('legacy-admin','anrsh1994@gmail.com','old-hash','old-salt',210000);
+ ('legacy-admin','irched2521@gmail.com','old-hash','old-salt',210000);
 INSERT INTO auth_attempts VALUES ('ip-hash',1,7);
-INSERT INTO auth_recovery_codes VALUES ('anrsh1994@gmail.com','old-code-hash',9999999999,2,1);
+INSERT INTO auth_recovery_codes VALUES ('irched2521@gmail.com','old-code-hash',9999999999,2,1);
 INSERT INTO auth_recovery_limits VALUES ('recovery-ip',1,2);
 INSERT INTO products VALUES ('product-1','حلوى');
 INSERT INTO orders VALUES ('order-1','زبون تجريبي');
@@ -60,9 +60,9 @@ for table in ("products", "orders", "media", "reviews", "settings",
 worker = (ROOT / "cloudflare" / "worker.js").read_text(encoding="utf-8")
 app = (ROOT / "app.js").read_text(encoding="utf-8")
 mailer = (ROOT / "google-apps-script" / "novelty-delices-gmail-mailer.gs").read_text(encoding="utf-8")
-assert 'const ADMIN_EMAIL = "anrsh1994@gmail.com"' in worker
-assert "const adminEmail='anrsh1994@gmail.com'" in app
-assert "value=\"anrsh1994@gmail.com\" readonly" in app
+assert 'const ADMIN_EMAIL = "irched2521@gmail.com"' in worker
+assert "const adminEmail='irched2521@gmail.com'" in app
+assert "value=\"irched2521@gmail.com\" readonly" in app
 assert 'path === "/api/auth/forgot-password"' in worker
 assert 'path === "/api/auth/reset-password"' in worker
 assert 'String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,"0")' in worker
@@ -70,7 +70,7 @@ assert 'now+600' in worker, "Recovery codes must expire after 10 minutes"
 assert 'recovery.attempts >= 5' in worker, "Recovery code attempts must be limited"
 assert 'session_version=session_version+1' in worker, "Password reset must invalidate existing sessions"
 assert 'DELETE FROM auth_recovery_codes WHERE email=?' in worker, "Recovery code must be single-use"
-assert "const ADMIN_EMAIL = 'anrsh1994@gmail.com'" in mailer
+assert "const ADMIN_EMAIL = 'irched2521@gmail.com'" in mailer
 assert "GmailApp.sendEmail(ADMIN_EMAIL" in mailer
 assert "noveltyAdminForgot" in app and "noveltyAdminReset" in app
 assert 'pattern="[0-9]{6}"' in app

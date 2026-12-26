@@ -28,7 +28,7 @@ assert not (ROOT / "cloudflare" / "migrations" / "zzzz_reset_legacy_admin_accoun
 )
 
 # First-admin setup is available only while the production admin table is empty.
-assert 'const ADMIN_EMAIL = "irched2521@gmail.com"' in worker
+assert 'const ADMIN_EMAIL = "anrsh1994@gmail.com"' in worker
 assert 'path === "/api/auth/bootstrap-request"' in worker
 assert 'path === "/api/auth/bootstrap"' in worker
 assert 'if (count.n !== 0) return fail("Initial setup is already closed",409,origin)' in worker
@@ -40,7 +40,7 @@ assert "تم تغيير كلمة مرور المشرف" in worker
 assert "noveltyAdminBootstrap" in app
 assert "noveltyBootstrapSendCode" in app
 assert "if(Number(data.adminCount)===0)" in app
-assert "value=\"irched2521@gmail.com\" readonly" in app
+assert "value=\"anrsh1994@gmail.com\" readonly" in app
 assert "/api/auth/forgot-password" in app
 assert "result.notificationSent" in app
 assert "secret:f.get('secret')" not in app

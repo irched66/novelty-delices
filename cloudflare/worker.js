@@ -213,12 +213,12 @@ async function route(request, env, origin) {
     } catch (mailerError) {
       console.error("NOVELTY mailer request failed", {reason:String(mailerError?.message || mailerError)});
       await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
-      return fail("Mailer connection failed. Check that the NOVELTY mailer URL is the active ANRSH MAGAZINE Web App URL ending in /exec.",502,origin);
+      return fail("Mailer connection failed. Check that the NOVELTY mailer URL is the active NOVELTY DELICES MAILER Web App URL ending in /exec.",502,origin);
     }
     if (!mail.ok || mailResult?.ok !== true) {
       console.error("NOVELTY mailer rejected request", {status:mail.status, responseOk:mailResult?.ok === true});
       await env.DB.prepare("DELETE FROM auth_recovery_codes WHERE email=?").bind(ADMIN_EMAIL).run();
-      return fail("Mailer did not confirm delivery. Verify the ANRSH MAGAZINE mailer deployment and webhook key.",502,origin);
+      return fail("Mailer did not confirm delivery. Verify the NOVELTY DELICES MAILER deployment and webhook key.",502,origin);
     }
     return response({ok:true,message:"A verification code has been sent to the administrator email."},202,origin);
   }

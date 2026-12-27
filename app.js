@@ -135,8 +135,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
 
 /* NOVELTY DÉLICES — shared Cloudflare API integration */
 (()=>{
- const API_BASE=PREVIEW_HOST?'https://novelty-delices-api-test.irched2521.workers.dev':'https://novelty-delices-api.irched2521.workers.dev';
  const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev');
+ const API_BASE=PREVIEW_HOST?'https://novelty-delices-api-test.irched2521.workers.dev':'https://novelty-delices-api.irched2521.workers.dev';
  const tokenKey='noveltyAdminToken';
  const api={
   async request(path,options={}){

@@ -1,6 +1,9 @@
 name: Deploy NOVELTY DÉLICES Worker
 
 on:
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       confirm_production:
@@ -33,6 +36,8 @@ jobs:
         run: node --check cloudflare/worker.js
       - name: Check storefront JavaScript syntax
         run: node --check app.js
+      - name: Verify public storefront and administrator routing
+        run: python cloudflare/tests/validate-storefront-routing.py
       - name: Smoke-test additive D1 migrations
         run: python cloudflare/tests/validate-migrations.py
       - name: Verify administrator reset remains manual and preserves shop data

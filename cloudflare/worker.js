@@ -122,7 +122,7 @@ async function route(request, env, origin) {
   }});
   // Branch previews share the production API only for public, read-only content.
   // Authentication, orders, review submissions, analytics and every mutation are denied.
-  if (isPreviewOrigin(origin)) {
+  if (isPreviewOrigin(origin) && env.NOVELTY_TEST_ENVIRONMENT !== "true") {
     const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/community/submissions","/api/ads"].includes(path);
     const mediaRead = path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD");
     if (!publicRead && !mediaRead) return fail("This deployment is a read-only preview. Administration and writes are disabled.",403,origin);

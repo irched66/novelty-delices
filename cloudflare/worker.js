@@ -666,12 +666,12 @@ async function route(request, env, origin) {
   }
 
   if (path === "/api/settings" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('whatsapp','email','delivery_fee','business_address')").all();
+    const rows=await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('whatsapp','email','delivery_fee','business_address','weekly_product_id','weekly_description')").all();
     return response({settings:Object.fromEntries(rows.results.map(x=>[x.key,x.value]))},200,origin);
   }
   if (path === "/api/admin/settings" && request.method === "PUT") {
     const x=await body(request); if (!x || typeof x!=="object" || Array.isArray(x)) return fail("Invalid settings",400,origin);
-    const allowed=["whatsapp","email","delivery_fee","business_address"];
+    const allowed=["whatsapp","email","delivery_fee","business_address","weekly_product_id","weekly_description"];
     const statements=Object.entries(x).filter(([k,v])=>allowed.includes(k)&&["string","number"].includes(typeof v))
       .map(([k,v])=>env.DB.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(k,String(v).slice(0,1000)));
     if (statements.length) await env.DB.batch(statements);

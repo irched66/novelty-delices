@@ -1,0 +1,14 @@
+name = "novelty-delices-api-test"
+main = "worker.js"
+compatibility_date = "2026-12-20"
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "novelty-delices-test"
+database_id = "382ef70a-0770-4667-a89c-ff14f06f181d"
+migrations_dir = "migrations"
+
+[vars]
+IMAGEKIT_URL_ENDPOINT = "https://ik.imagekit.io/noveltydelices"
+NOVELTY_TEST_ENVIRONMENT = "true"

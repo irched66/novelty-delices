@@ -116,4 +116,24 @@ assert DB.execute(
     "SELECT sql FROM sqlite_master WHERE type='table' AND name='auth_recovery_codes'"
 ).fetchone()[0].find("code_hash") >= 0
 
+# Visitor community, suggestions and ads are additive and moderation-first.
+assert {row[0] for row in DB.execute("SELECT name FROM sqlite_master WHERE type='table'")} >= {
+    "community_submissions", "visitor_suggestions", "promotional_ads", "community_rate_limits"
+}
+DB.execute(
+    "INSERT INTO community_submissions(id,title,media_url,media_type,status) VALUES(?,?,?,?,?)",
+    ("community-1", "Test creation", "https://ik.imagekit.io/noveltydelices/test.jpg", "image", "pending"),
+)
+assert DB.execute("SELECT status FROM community_submissions WHERE id='community-1'").fetchone()[0] == "pending"
+DB.execute(
+    "INSERT INTO visitor_suggestions(id,message,status) VALUES(?,?,?)",
+    ("suggestion-1", "Please add more product choices", "pending"),
+)
+DB.execute(
+    "INSERT INTO promotional_ads(id,title,media_url,media_type,active) VALUES(?,?,?,?,1)",
+    ("ad-1", "Test promotion", "https://ik.imagekit.io/noveltydelices/ad.jpg", "image"),
+)
+assert DB.execute("SELECT active FROM promotional_ads WHERE id='ad-1'").fetchone()[0] == 1
+assert DB.execute("SELECT status FROM visitor_suggestions WHERE id='suggestion-1'").fetchone()[0] == "pending"
+
 print("D1 migration smoke test passed.")

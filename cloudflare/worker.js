@@ -393,6 +393,116 @@ async function route(request, env, origin) {
   const isAdmin = !!admin;
   if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
 
+  async function consumeCommunityLimit(action,maxAttempts=5,windowSeconds=3600) {
+    const ip=request.headers.get("cf-connecting-ip")||"unknown";
+    const ipHash=b64url(await sha256("novelty-community:"+ip));
+    const now=Math.floor(Date.now()/1000);
+    const row=await env.DB.prepare("SELECT window_started_at,attempts FROM community_rate_limits WHERE ip_hash=? AND action=?").bind(ipHash,action).first();
+    if (!row || now-Number(row.window_started_at)>=windowSeconds) {
+      await env.DB.prepare("INSERT INTO community_rate_limits(ip_hash,action,window_started_at,attempts) VALUES(?,?,?,1) ON CONFLICT(ip_hash,action) DO UPDATE SET window_started_at=excluded.window_started_at,attempts=1").bind(ipHash,action,now).run();
+      return true;
+    }
+    if (Number(row.attempts)>=maxAttempts) return false;
+    await env.DB.prepare("UPDATE community_rate_limits SET attempts=attempts+1 WHERE ip_hash=? AND action=?").bind(ipHash,action).run();
+    return true;
+  }
+  function safeImageKitUrl(value) {
+    try { const parsed=new URL(String(value||"")); return parsed.protocol==="https:" && parsed.hostname.toLowerCase()==="ik.imagekit.io"; }
+    catch { return false; }
+  }
+  function safeHttpsUrl(value) {
+    if (!value) return true;
+    try { return new URL(String(value)).protocol==="https:"; } catch { return false; }
+  }
+
+  if (path === "/api/community/upload" && request.method === "POST") {
+    if (!await consumeCommunityLimit("upload",5,3600)) return fail("تم بلوغ حد الرفع. حاول لاحقاً.",429,origin);
+    if (Number(request.headers.get("content-length")||0)>52*1024*1024) return fail("Upload exceeds the 50 MB limit",413,origin);
+    let form; try { form=await request.formData(); } catch { return fail("Expected multipart file upload",400,origin); }
+    const file=form.get("file"), duration=Number(form.get("duration_seconds")||0);
+    if (!file || typeof file==="string" || typeof file.stream!=="function" || !file.size) return fail("Choose a file first",400,origin);
+    const imageTypes={"image/jpeg":1,"image/png":1,"image/webp":1}, videoTypes={"video/mp4":1,"video/webm":1};
+    const isImage=!!imageTypes[file.type], isVideo=!!videoTypes[file.type];
+    if (!isImage&&!isVideo) return fail("Supported formats: JPG, PNG, WEBP, MP4, WEBM",415,origin);
+    if (file.size>(isImage?8:50)*1024*1024) return fail(isImage?"Image limit is 8 MB":"Video limit is 50 MB",413,origin);
+    if (isVideo && (!Number.isFinite(duration)||duration<=0||duration>60)) return fail("يجب ألا تتجاوز مدة الفيديو دقيقة واحدة.",400,origin);
+    const uploaded=await uploadToImageKit(file,env);
+    return response({ok:true,url:uploaded.url,media_type:isImage?"image":"video",duration_seconds:isVideo?duration:null},201,origin);
+  }
+  if (path === "/api/community/submissions" && request.method === "POST") {
+    if (!await consumeCommunityLimit("submission",3,3600)) return fail("تم بلوغ حد المشاركات. حاول لاحقاً.",429,origin);
+    const x=await body(request);
+    if (!x) return fail("Invalid submission",400,origin);
+    const title=clean(x.title,140), description=clean(x.description,2000), author=clean(x.author_name,100);
+    const media=String(x.media_url||""), type=clean(x.media_type,10), duration=Number(x.duration_seconds||0);
+    if (!title||!media||!["image","video"].includes(type)||!safeImageKitUrl(media)) return fail("العنوان والوسيط المرفوع مطلوبان.",400,origin);
+    if (type==="video" && (!Number.isFinite(duration)||duration<=0||duration>60)) return fail("مدة الفيديو يجب ألا تتجاوز 60 ثانية.",400,origin);
+    const submissionId=id();
+    await env.DB.prepare("INSERT INTO community_submissions(id,author_name,title,description,media_url,media_type,status) VALUES(?,?,?,?,?,?,'pending')").bind(submissionId,author,title,description,media,type).run();
+    return response({ok:true,id:submissionId,status:"pending",message:"وصلت مشاركتك، وستظهر بعد موافقة المشرف."},201,origin);
+  }
+  if (path === "/api/community/submissions" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,author_name,title,description,media_url,media_type,created_at FROM community_submissions WHERE status='approved' ORDER BY created_at DESC LIMIT 60").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/suggestions" && request.method === "POST") {
+    if (!await consumeCommunityLimit("suggestion",4,3600)) return fail("تم بلوغ حد الاقتراحات. حاول لاحقاً.",429,origin);
+    const x=await body(request);
+    if (!x) return fail("Invalid suggestion",400,origin);
+    const message=clean(x.message,2000), author=clean(x.author_name,100), email=clean(x.email,254);
+    if (message.length<5) return fail("الاقتراح قصير جداً.",400,origin);
+    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return fail("Invalid email address",400,origin);
+    await env.DB.prepare("INSERT INTO visitor_suggestions(id,author_name,email,message,status) VALUES(?,?,?,?, 'pending')").bind(id(),author,email,message).run();
+    return response({ok:true,message:"شكراً لك، وصل اقتراحك إلى إدارة NOVELTY."},201,origin);
+  }
+  if (path === "/api/ads" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,title,description,media_url,media_type,target_url,starts_at,ends_at FROM promotional_ads WHERE active=1 AND (starts_at='' OR starts_at<=CURRENT_TIMESTAMP) AND (ends_at='' OR ends_at>=CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 20").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/community" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM community_submissions ORDER BY created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path.startsWith("/api/admin/community/") && request.method==="PATCH") {
+    const submissionId=path.slice("/api/admin/community/".length), x=await body(request), status=clean(x?.status,20);
+    if (!submissionId||!["pending","approved","rejected"].includes(status)) return fail("Invalid moderation status",400,origin);
+    const result=await env.DB.prepare("UPDATE community_submissions SET status=? WHERE id=?").bind(status,submissionId).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
+  }
+  if (path === "/api/admin/suggestions" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM visitor_suggestions ORDER BY created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path.startsWith("/api/admin/suggestions/") && request.method==="PATCH") {
+    const suggestionId=path.slice("/api/admin/suggestions/".length), x=await body(request), status=clean(x?.status,20);
+    if (!suggestionId||!["pending","reviewed","rejected"].includes(status)) return fail("Invalid suggestion status",400,origin);
+    const result=await env.DB.prepare("UPDATE visitor_suggestions SET status=? WHERE id=?").bind(status,suggestionId).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
+  }
+  if (path === "/api/admin/ads" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM promotional_ads ORDER BY created_at DESC LIMIT 200").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/ads" && request.method === "POST") {
+    const x=await body(request), title=clean(x?.title,140), description=clean(x?.description,1000);
+    const media=clean(x?.media_url,2000), type=clean(x?.media_type,10), target=clean(x?.target_url,2000);
+    if (!title||!["image","video"].includes(type)||!safeImageKitUrl(media)||!safeHttpsUrl(target)) return fail("Invalid advertisement fields",400,origin);
+    const adId=id();
+    await env.DB.prepare("INSERT INTO promotional_ads(id,title,description,media_url,media_type,target_url,starts_at,ends_at,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(adId,title,description,media,type,target,clean(x.starts_at,40),clean(x.ends_at,40),x.active===false?0:1).run();
+    return response({ok:true,id:adId},201,origin);
+  }
+  if (path.startsWith("/api/admin/ads/") && request.method==="PUT") {
+    const adId=path.slice("/api/admin/ads/".length), x=await body(request), title=clean(x?.title,140), description=clean(x?.description,1000);
+    const media=clean(x?.media_url,2000), type=clean(x?.media_type,10), target=clean(x?.target_url,2000);
+    if (!adId||!title||!["image","video"].includes(type)||!safeImageKitUrl(media)||!safeHttpsUrl(target)) return fail("Invalid advertisement fields",400,origin);
+    const result=await env.DB.prepare("UPDATE promotional_ads SET title=?,description=?,media_url=?,media_type=?,target_url=?,starts_at=?,ends_at=?,active=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(title,description,media,type,target,clean(x.starts_at,40),clean(x.ends_at,40),x.active===false?0:1,adId).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
+  }
+  if (path.startsWith("/api/admin/ads/") && request.method==="DELETE") {
+    const adId=path.slice("/api/admin/ads/".length);
+    const result=await env.DB.prepare("UPDATE promotional_ads SET active=0,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(adId).run();
+    return response({ok:true,changes:result.meta.changes,archived:true},200,origin);
+  }
 
   if (path === "/api/analytics" && request.method === "GET") {
     const visitors = await env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS total_visitors FROM novelty_analytics_visits").first();

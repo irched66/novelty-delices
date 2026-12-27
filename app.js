@@ -130,9 +130,12 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
 /* NOVELTY DÉLICES — shared Cloudflare API integration */
 (()=>{
  const API_BASE='https://novelty-delices-api.irched2521.workers.dev';
+ const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev');
  const tokenKey='noveltyAdminToken';
  const api={
   async request(path,options={}){
+   const method=String(options.method||'GET').toUpperCase();
+   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
    const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
    const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
@@ -146,6 +149,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  };
  api.upload=async(path,file,mediaType)=>{const form=new FormData();form.append('file',file);if(mediaType)form.append('media_type',mediaType);return api.request(path,{method:'POST',body:form});};
  window.NOVELTY_API=api;
+ if(PREVIEW_HOST){$('#adminOpen')?.setAttribute('hidden','');document.querySelectorAll('form').forEach(form=>{const id=form.id;if(id==='orderForm'||id==='publicReviewForm')form.addEventListener('submit',event=>{event.preventDefault();toast('هذه معاينة للقراءة فقط.');},true);});}
  const fromRow=p=>({id:p.id,title:(lang==='fr'?(p.name_fr||p.name_ar):lang==='en'?(p.name_en||p.name_ar):p.name_ar)||'NOVELTY',name_ar:p.name_ar,name_fr:p.name_fr,name_en:p.name_en,category:p.category||'traditional',description:p.description||'',piece:p.piece??p.price??'',kg:p.kg??'',half:p.half_wholesale??'',wholesale:p.wholesale??'',image:p.image_url||''});
  async function loadPublicProducts(){
   try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){products=[];renderProducts();console.warn('NOVELTY API products:',err.message);}
@@ -154,7 +158,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
  }
  const adminDrawer=$('.admin-drawer');
- if(adminDrawer){
+ if(adminDrawer && PREVIEW_HOST){adminDrawer.remove();}
+ if(adminDrawer && !PREVIEW_HOST){
   const auth=document.createElement('div');auth.id='noveltyAdminAuth';auth.style.cssText='padding:14px;margin:12px 0;border:1px solid #d8c6b3;border-radius:12px;display:grid;gap:8px';
   auth.innerHTML='<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button></form><small id="noveltyAdminStatus">الدخول مخصص للمشرف المعتمد. إذا لم يوجد حساب مشرف بعد، استخدم إعداد المشرف الأول مرة واحدة فقط.</small><details><summary>إعداد المشرف الأول فقط</summary><form id="noveltyAdminBootstrap" style="display:grid;gap:8px;margin-top:10px"><label>رمز الإعداد السري من Cloudflare<input name="secret" type="password" autocomplete="off" required></label><label>بريد المشرف<input name="email" type="email" autocomplete="email" required></label><label>كلمة مرور جديدة (12 حرفاً على الأقل)<input name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></label><button class="btn primary" type="submit">إنشاء حساب المشرف الأول</button></form></details><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
   adminDrawer.insertBefore(auth,adminDrawer.children[1]||null);
@@ -332,7 +337,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
     .then(r=>{if(r.ok)sessionStorage.setItem('noveltyVisitRecorded','1');refreshAnalytics();}).catch(()=>{});
   }catch(_){}
  }
- updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);refreshAnalytics();recordVisit();
+ updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);if(!PREVIEW_HOST){refreshAnalytics();recordVisit();}
 
 })();
 

@@ -8,7 +8,7 @@ login = (ROOT / "admin-login.html").read_text(encoding="utf-8")
 # The Worker classifies branch previews and rejects all non-public reads
 # before reaching any database-backed route.
 assert "function isPreviewOrigin(origin)" in worker
-guard = worker.index("if (isPreviewOrigin(origin))")
+guard = worker.index('if (isPreviewOrigin(origin) && env.NOVELTY_TEST_ENVIRONMENT !== "true")')
 database_access = worker.index('if (!env.DB) return fail("D1 binding DB is missing",500,origin);', worker.index("async function route"))
 assert guard < database_access, "Preview guard must run before any database-backed route"
 assert 'request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/community/submissions","/api/ads"].includes(path)' in worker
@@ -16,9 +16,12 @@ assert 'if (!publicRead && !mediaRead) return fail(' in worker
 
 # The storefront also hides admin tools and blocks all writes in branch previews.
 assert "const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev')" in app
-assert "if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/community/submissions','/api/ads'].includes(path)))" in app
-assert "if(adminDrawer && !PREVIEW_HOST)" in app
-assert "if(!PREVIEW_HOST){refreshAnalytics();recordVisit();}" in app
+assert "const API_BASE=PREVIEW_HOST?'https://novelty-delices-api-test.irched2521.workers.dev':'https://novelty-delices-api.irched2521.workers.dev'" in app
+assert "const analyticsApi=PREVIEW_HOST?'https://novelty-delices-api-test.irched2521.workers.dev':'https://novelty-delices-api.irched2521.workers.dev'" in app
+assert "if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/community/submissions','/api/ads'].includes(path)))" not in app
+assert "if(adminDrawer){" in app
+assert "if(adminDrawer && !PREVIEW_HOST)" not in app
+assert "updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);refreshAnalytics();recordVisit();" in app
 assert "id==='orderForm'||id==='publicReviewForm'" in app
 
 # Destructive administrator reset remains outside automatic D1 migrations.

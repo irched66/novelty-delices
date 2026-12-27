@@ -72,9 +72,15 @@ function renderProducts(cat='all'){
 function renderCart(){
  $('#cartCount').textContent=cart.length;const host=$('#cartItems');host.innerHTML='';
  if(!cart.length){host.textContent=lang==='fr'?'Votre demande est vide.':lang==='en'?'Your request is empty.':'لم تضف أي منتج بعد.';return}
- cart.forEach((x,i)=>{const row=document.createElement('div');row.className='cart-row';const name=document.createElement('span');name.textContent=x.title+' · '+(x.priceType||'السعر عند الاستفسار');const price=document.createElement('b');price.textContent=Number(x.price)>0?Number(x.price).toLocaleString('fr-DZ')+' دج':(lang==='fr'?'Sur demande':lang==='en'?'On request':'السعر عند الاستفسار');const remove=document.createElement('button');remove.textContent=lang==='fr'?'Supprimer':lang==='en'?'Remove':'حذف';remove.dataset.remove=String(i);row.append(name,price,remove);host.append(row)});
+ cart.forEach((x,i)=>{const row=document.createElement('div');row.className='cart-row';const name=document.createElement('span');name.textContent=x.title+' · '+(x.priceType||'السعر عند الاستفسار')+' · '+(x.quantity||1)+' '+(x.price_key==='kg'?'كغ':'وحدة');const price=document.createElement('b');price.textContent=Number(x.price)>0?(Number(x.price*Number(x.quantity||1))).toLocaleString('fr-DZ')+' دج':(lang==='fr'?'Sur demande':lang==='en'?'On request':'السعر عند الاستفسار');const remove=document.createElement('button');remove.textContent=lang==='fr'?'Supprimer':lang==='en'?'Remove':'حذف';remove.dataset.remove=String(i);row.append(name,price,remove);host.append(row)});
  host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);persist();renderCart()});
 }
+window.NOVELTY_ADD_TO_CART=(item)=>{
+ const existing=cart.find(x=>x.product_id===item.product_id&&x.price_key===item.price_key&&x.title===item.title);
+ if(existing)existing.quantity=Number(existing.quantity||1)+Number(item.quantity||1);
+ else cart.push({...item,quantity:Number(item.quantity||1)});
+ persist();renderCart();
+};
 function renderMedia(){const g=$('#mediaGrid');if(!g)return;let host=g.querySelector('.media-dynamic');if(!host){host=document.createElement('div');host.className='media-dynamic';host.style.display='contents';g.append(host)}host.innerHTML='';media.forEach(m=>{const d=document.createElement('div');d.className='media-tile';if(String(m.type).startsWith('video')){const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.src=m.url;d.append(v)}else{const img=document.createElement('img');img.src=m.url;img.alt='NOVELTY DÉLICES';img.loading='lazy';d.append(img)}host.append(d)})}
 function renderAdmin(){const el=$('#adminProductList'),host=$('#adminMediaList');if(el)el.innerHTML='';if(host)host.innerHTML='';}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}

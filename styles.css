@@ -495,3 +495,109 @@ footer p,footer a,footer button{color:#d5dce8}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* NOVELTY 2027 — final form contrast corrections */
+.contact-form{
+  background:#f7f4ec;
+  color:#203246;
+}
+.contact-form label{
+  color:#24384e!important;
+  font-weight:600;
+}
+.contact-form .form-note{
+  color:#526276!important;
+}
+.contact-form input,
+.contact-form select,
+.contact-form textarea{
+  background:#fff!important;
+  color:#172238!important;
+  border:1px solid #aebbd0!important;
+}
+.contact-form input::placeholder,
+.contact-form textarea::placeholder{
+  color:#647187!important;
+  opacity:1;
+}
+.planner-card{
+  color:#f4f6fb;
+}
+.planner-fields label,
+.planner-card label{
+  color:#f0e7d3!important;
+  font-weight:600;
+}
+.planner-fields input,
+.planner-fields select,
+.planner-card input,
+.planner-card select,
+.planner-card textarea{
+  background:#fff!important;
+  color:#172238!important;
+  border:1px solid #aebbd0!important;
+}
+.planner-fields input::placeholder,
+.planner-card input::placeholder,
+.planner-card textarea::placeholder{
+  color:#647187!important;
+  opacity:1;
+}
+.planner-note{
+  color:#d5deea!important;
+}
+.review-form label,
+.admin-panel label{
+  color:#f0e7d3!important;
+}
+.review-form input,
+.review-form select,
+.review-form textarea,
+.admin-panel input,
+.admin-panel select,
+.admin-panel textarea{
+  background:#fff!important;
+  color:#172238!important;
+}
+.review-form input::placeholder,
+.review-form textarea::placeholder,
+.admin-panel input::placeholder,
+.admin-panel textarea::placeholder{
+  color:#647187!important;
+  opacity:1;
+}
+.site-header nav a:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible{
+  outline:3px solid #f0cf8b!important;
+  outline-offset:3px;
+}
+@media(max-width:600px){
+  .contact-form label,
+  .planner-fields label,
+  .planner-card label,
+  .review-form label,
+  .admin-panel label{
+    font-size:13px;
+    line-height:1.6;
+  }
+  .contact-form input,
+  .contact-form select,
+  .contact-form textarea,
+  .planner-card input,
+  .planner-card select,
+  .planner-card textarea,
+  .review-form input,
+  .review-form select,
+  .review-form textarea,
+  .admin-panel input,
+  .admin-panel select,
+  .admin-panel textarea{
+    min-height:46px;
+    font-size:16px;
+  }
+}

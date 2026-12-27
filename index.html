@@ -34,6 +34,33 @@
   <div id="publicReviewList" class="review-list" aria-live="polite"><p data-review-key="loading">جارٍ تحميل التقييمات…</p></div>
  </div>
 </section>
+<section class="section community-section" id="community">
+ <div class="section-head"><div><span class="eyebrow">من إبداعكم</span><h2>إبداعات زوار NOVELTY</h2></div><p>شاركوا صور تحضيراتكم ولمساتكم الجميلة. لا تظهر المشاركات إلا بعد مراجعة المشرف والموافقة عليها.</p></div>
+ <div class="reviews-layout">
+  <form id="communityForm" class="review-form">
+   <label>اسم صاحب المشاركة (اختياري)<input name="author_name" maxlength="100"></label>
+   <label>عنوان التحضيرة *<input name="title" maxlength="140" required></label>
+   <label>وصف قصير<textarea name="description" rows="3" maxlength="2000"></textarea></label>
+   <label>صورة أو فيديو قصير *<input name="file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label>
+   <p class="form-note">الصور حتى 8 MB، والفيديو حتى 50 MB وبمدة لا تتجاوز 60 ثانية.</p>
+   <button class="btn primary" type="submit">إرسال للمراجعة</button>
+   <p id="communityStatus" class="review-status" role="status" aria-live="polite"></p>
+  </form>
+  <div id="communityList" class="review-list" aria-live="polite"><p class="review-empty">إبداعات معتمدة من زوارنا ستظهر هنا.</p></div>
+ </div>
+</section>
+<section class="section suggestions-section" id="suggestions">
+ <div class="section-head"><div><span class="eyebrow">رأيكم يصنع الفرق</span><h2>اقتراحاتكم تهمنا</h2></div><p>أرسلوا اقتراحاً أو فكرة لتحسين خدمات NOVELTY DÉLICES.</p></div>
+ <form id="suggestionForm" class="review-form">
+  <div class="grid"><label>الاسم (اختياري)<input name="author_name" maxlength="100"></label><label>البريد الإلكتروني (اختياري)<input name="email" type="email" maxlength="254"></label></div>
+  <label>اقتراحكم *<textarea name="message" rows="4" maxlength="2000" required></textarea></label>
+  <button class="btn primary" type="submit">إرسال الاقتراح</button><p id="suggestionStatus" class="review-status" role="status" aria-live="polite"></p>
+ </form>
+</section>
+<section class="section ads-section" id="advertisements">
+ <div class="section-head"><div><span class="eyebrow">عروض NOVELTY</span><h2>إعلانات وعروض مختارة</h2></div><p>العروض المفعّلة من الإدارة ستظهر هنا.</p></div>
+ <div id="adsList" class="media-grid"><p class="review-empty">لا توجد عروض منشورة حالياً.</p></div>
+</section>
 <section class="planner-section" id="planner"><div class="planner-shell"><div class="planner-intro"><span class="eyebrow" data-plan-key="eyebrow">مصمم مناسبات NOVELTY</span><h2 data-plan-key="title">خطّطوا فرحتكم<br><em>بخطوات بسيطة</em></h2><p data-plan-key="intro">اختاروا المناسبة وعدد الضيوف والميزانية، وسنجهّز لكم تصوراً أولياً يمكن إرساله مباشرة للاستفسار.</p></div><form class="planner-card" id="eventPlanner"><div class="planner-fields"><label><span data-plan-key="eventLabel">نوع المناسبة</span><select id="planEvent"><option data-key="wedding">عرس</option><option data-key="engagement">خطوبة</option><option data-key="henna">حنة</option><option data-key="circumcision">ختان</option><option data-key="graduation">تخرج</option><option data-key="family">لمة عائلية</option></select></label><label><span data-plan-key="guestsLabel">عدد الضيوف</span><input id="planGuests" type="number" min="1" max="2000" value="50" required></label><label><span data-plan-key="budgetLabel">الميزانية الإجمالية (دج)</span><input id="planBudget" type="number" min="0" step="500" value="20000" required></label><label><span data-plan-key="typeLabel">نوع التشكيلة</span><select id="planType"><option data-key="sweet">حلويات فقط</option><option data-key="mixed">حلويات ومملحات</option><option data-key="boxes">علب فردية للضيوف</option></select></label><label class="wide"><span data-plan-key="styleLabel">الطابع المفضل</span><select id="planStyle"><option data-key="classic">تقليدي جزائري</option><option data-key="modern">عصري أنيق</option><option data-key="luxury">فاخر للمناسبات</option></select></label></div><div class="planner-result" id="plannerResult" aria-live="polite"></div><p class="planner-note" id="plannerHint">أدخلوا عدد الضيوف والميزانية لنقترح تصوراً أولياً. الأسعار والتوفر يؤكدان بعد التواصل.</p><button class="btn primary" id="plannerSubmit" type="submit">استخدم هذا التصور في طلب الاستفسار</button></form></div></section>
 <section class="occasion-section" id="occasions"><div class="occasion-intro"><span class="eyebrow" data-i18n="occasionEyebrow">لكل فرحة حكاية</span><h2 data-i18n="occasionTitle">نُزيّن مناسباتكم<br><em>بأحلى الاختيارات</em></h2><p data-i18n="occasionText">تشكيلات قابلة للتنسيق حسب عدد الضيوف، نوع المناسبة والميزانية.</p></div><div class="occasion-list"><article><span>01</span><div><h3 data-i18n="weddings">الأعراس</h3><p data-i18n="weddingsDesc">علب وتشكيلات راقية لضيافة لا تُنسى.</p></div>✧</article><article><span>02</span><div><h3 data-i18n="celebrations">الختان والتخرج</h3><p data-i18n="celebrationsDesc">حلويات ومملحات بتنسيق يليق بالفرحة.</p></div>✧</article><article><span>03</span><div><h3 data-i18n="family">المناسبات العائلية</h3><p data-i18n="familyDesc">طلبات خاصة ولمّات بطعم جميل.</p></div>✧</article></div></section>
 <section class="media-section"><div class="section-head"><div><span class="eyebrow" data-i18n="mediaEyebrow">هوية محلية من قسنطينة</span><h2 data-i18n="mediaTitle">قسنطينة في ألبوم NOVELTY</h2></div><p data-i18n="mediaDesc">لقطة مختارة من مدينة قسنطينة، موطن NOVELTY DÉLICES.</p></div><div class="media-grid media-showcase" id="mediaGrid"><figure class="media-tile media-city"><img src="/images%20(6).jpeg" alt="مشهد من مدينة قسنطينة وجسورها" loading="lazy" decoding="async"><figcaption><span>CONSTANTINE · ALGÉRIE</span><strong>قسنطينة، مدينة الجسور</strong><small>لقطة من ألبوم المدينة</small></figcaption></figure><div class="media-editorial"><span class="media-editorial-mark">✦</span><span class="eyebrow">NOVELTY DÉLICES</span><h3>من قسنطينة، بكل اعتزاز</h3><p>هوية محلية تستلهم جمال المدينة، وترافقها علامة تجارية بطابع راقٍ ورسالة واضحة.</p><a href="#delivery" class="media-editorial-link">اكتشفوا عنواننا وموقعنا <span>←</span></a></div></div></section>

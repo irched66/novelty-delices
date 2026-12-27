@@ -22,7 +22,7 @@ assert "if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api
 assert "if(adminDrawer){" in app
 assert "if(adminDrawer && !PREVIEW_HOST)" not in app
 assert "updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);refreshAnalytics();recordVisit();" in app
-assert "id==='orderForm'||id==='publicReviewForm'" in app
+assert "هذه معاينة للقراءة فقط." not in app
 
 # Destructive administrator reset remains outside automatic D1 migrations.
 manual_reset = ROOT / "cloudflare" / "manual" / "RESET_ADMIN_ONLY_AFTER_BACKUP.sql"
@@ -47,4 +47,10 @@ assert "post('forgot-password'" in login and "post('reset-password'" in login
 assert "result.notificationSent" in login
 assert "secret:f.get('secret')" not in login
 
-print("Preview isolation checks passed: previews are read-only; admin reset is manual; secure admin login is separated.")
+config = (ROOT / "cloudflare" / "wrangler.test.toml").read_text(encoding="utf-8")
+assert 'name = "novelty-delices-api-test"' in config
+assert 'database_name = "novelty-delices-test"' in config
+assert 'database_id = "382ef70a-0770-4667-a89c-ff14f06f181d"' in config
+assert 'NOVELTY_TEST_ENVIRONMENT = "true"' in config
+
+print("Preview isolation checks passed: production previews stay read-only; test previews use the isolated test Worker and D1.")

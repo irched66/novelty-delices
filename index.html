@@ -82,7 +82,7 @@
   busy($('submit'),async()=>{
    const data=await post('login',{email:ADMIN,password:$('password').value});
    sessionStorage.setItem('noveltyAdminToken',data.token);
-   message('تم تسجيل الدخول بنجاح.',true);
+   location.replace('/admin.html');
   });
  });
  $('showForgot').onclick=()=>{show('forgotForm');message('');};

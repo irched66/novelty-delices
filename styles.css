@@ -735,3 +735,13 @@ select:-webkit-autofill {
 @media(max-width:560px){
   .admin-access{min-height:36px;padding:7px 9px;font-size:11px}
 }
+
+/* NOVELTY DÉLICES — weekly taste spotlight */
+.weekly-taste-section{padding:clamp(28px,5vw,64px) 20px;background:linear-gradient(120deg,#3f1020 0%,#641c31 58%,#7b3444 100%);color:#fff}
+.weekly-taste-inner{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(260px,.95fr);gap:clamp(22px,4vw,48px);align-items:center}
+.weekly-taste-copy .eyebrow{color:#f0d7a6}.weekly-taste-copy h2{margin:8px 0 14px;color:#fff;font-size:clamp(1.65rem,4vw,2.6rem)}
+.weekly-taste-copy h3{margin:0 0 10px;color:#f5dba9;font-size:clamp(1.3rem,3vw,2rem)}.weekly-taste-copy p{color:#fff;line-height:1.9}
+.weekly-taste-inner>img{width:100%;max-height:390px;aspect-ratio:4/3;object-fit:cover;border-radius:22px;border:1px solid #d9bd83;box-shadow:0 18px 45px #17050c66}
+.weekly-taste-prices{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.weekly-taste-prices span{padding:9px 13px;border-radius:999px;background:#fff;color:#3f1020;font-size:.92rem}
+.weekly-taste-copy .btn{background:#f0d7a6;color:#3f1020;border-color:#f0d7a6;min-height:46px}
+@media(max-width:700px){.weekly-taste-inner{grid-template-columns:1fr}.weekly-taste-inner>img{grid-row:1;max-height:260px}.weekly-taste-section{padding-inline:16px}}

@@ -3,8 +3,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 worker = (ROOT / "cloudflare" / "worker.js").read_text(encoding="utf-8")
 app = (ROOT / "app.js").read_text(encoding="utf-8")
+login = (ROOT / "admin-login.html").read_text(encoding="utf-8")
 
-# The Worker must classify branch previews and reject all non-public reads
+# The Worker classifies branch previews and rejects all non-public reads
 # before reaching any database-backed route.
 assert "function isPreviewOrigin(origin)" in worker
 guard = worker.index("if (isPreviewOrigin(origin))")
@@ -13,21 +14,21 @@ assert guard < database_access, "Preview guard must run before any database-back
 assert 'request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews"].includes(path)' in worker
 assert 'if (!publicRead && !mediaRead) return fail(' in worker
 
-# The storefront must not expose admin controls, submit orders/reviews, or write analytics in previews.
+# The storefront also hides admin tools and blocks all writes in branch previews.
 assert "const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev')" in app
 assert "if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews'].includes(path)))" in app
 assert "if(adminDrawer && !PREVIEW_HOST)" in app
 assert "if(!PREVIEW_HOST){refreshAnalytics();recordVisit();}" in app
 assert "id==='orderForm'||id==='publicReviewForm'" in app
 
-# Destructive administrator reset must remain outside automatic D1 migrations.
+# Destructive administrator reset remains outside automatic D1 migrations.
 manual_reset = ROOT / "cloudflare" / "manual" / "RESET_ADMIN_ONLY_AFTER_BACKUP.sql"
 assert manual_reset.exists(), "Manual reset instructions/script are missing"
 assert not (ROOT / "cloudflare" / "migrations" / "zzzz_reset_legacy_admin_account.sql").exists(), (
     "Administrator reset must not run automatically during normal deployment"
 )
 
-# First-admin setup is available only while the production admin table is empty.
+# First-admin setup remains one-time; ordinary authentication and recovery use the dedicated page.
 assert 'const ADMIN_EMAIL = "irched2521@gmail.com"' in worker
 assert 'path === "/api/auth/bootstrap-request"' in worker
 assert 'path === "/api/auth/bootstrap"' in worker
@@ -37,12 +38,10 @@ assert 'path === "/api/auth/forgot-password"' in worker
 assert 'path === "/api/auth/reset-password"' in worker
 assert "notificationSent" in worker
 assert "تم تغيير كلمة مرور المشرف" in worker
-assert "noveltyAdminBootstrap" in app
-assert "noveltyBootstrapSendCode" in app
-assert "if(Number(data.adminCount)===0)" in app
-assert "value=\"irched2521@gmail.com\" readonly" in app
-assert "/api/auth/forgot-password" in app
-assert "result.notificationSent" in app
-assert "secret:f.get('secret')" not in app
+assert "if(Number(health.adminCount)===0)" in login
+assert 'value="irched2521@gmail.com" readonly' in login
+assert "post('forgot-password'" in login and "post('reset-password'" in login
+assert "result.notificationSent" in login
+assert "secret:f.get('secret')" not in login
 
-print("Preview isolation checks passed: Pages previews are read-only and admin reset is manual.")
+print("Preview isolation checks passed: previews are read-only; admin reset is manual; secure admin login is separated.")

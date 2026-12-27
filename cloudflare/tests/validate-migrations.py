@@ -57,7 +57,7 @@ CREATE TABLE site_visits_daily (day TEXT PRIMARY KEY, total INTEGER NOT NULL DEF
 CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID;
 """)
 
-for migration in sorted((ROOT / "cloudflare" / "migrations").glob("*.sql")):
+for migration in sorted((ROOT / "cloudflare" / "migrations-test").glob("*.sql")):
     DB.executescript(migration.read_text(encoding="utf-8"))
 
 # The legacy variants table must remain intact; the failed production migration

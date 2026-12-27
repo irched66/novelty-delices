@@ -150,3 +150,120 @@
 @media(max-width:560px){
   .head-actions .install-app-btn{min-height:32px;padding:6px 7px!important;font-size:9px!important}
 }
+
+
+/* NOVELTY DÉLICES 2027 — Constantine cosmic-luxe storefront theme */
+:root{
+ --nd-night:#071426;--nd-deep:#0c2038;--nd-blue:#163a5b;
+ --nd-gold:#d8b66e;--nd-cyan:#8dd9ed;--nd-glass:rgba(14,34,57,.78);
+ --cream:#f7f2e8;--ink:#f5efe3;--muted:#c2c7d0;--line:rgba(216,182,110,.28);
+ --wine:#173a59;--wine2:#091a2d;--gold:#d8b66e;--shadow:0 20px 55px rgba(0,0,0,.28);
+}
+html{background:var(--nd-night)}
+body{
+ color:#f5efe3;
+ background-color:var(--nd-night);
+ background-image:
+  radial-gradient(1px 1px at 8% 16%,rgba(255,255,255,.85) 45%,transparent 55%),
+  radial-gradient(1px 1px at 23% 72%,rgba(141,217,237,.75) 45%,transparent 55%),
+  radial-gradient(1.5px 1.5px at 77% 24%,rgba(255,255,255,.8) 45%,transparent 55%),
+  radial-gradient(1px 1px at 91% 63%,rgba(216,182,110,.8) 45%,transparent 55%),
+  radial-gradient(ellipse at 50% -20%,#1b4265 0%,#0b1c32 48%,#071426 100%);
+ background-attachment:fixed;
+}
+.topline{background:rgba(4,13,27,.94);border-bottom:1px solid rgba(216,182,110,.25);color:#e9dfcb}
+.topline span,.site-clock strong{color:var(--nd-gold)}
+.site-header{
+ background:rgba(7,20,38,.92);backdrop-filter:blur(18px);
+ border-bottom:1px solid rgba(141,217,237,.22);
+ box-shadow:0 10px 35px rgba(0,0,0,.18)
+}
+.brand b{color:#fff4dc}.brand small{color:var(--nd-cyan)}
+.site-header nav{color:#e7e5e0}
+.site-header nav a:hover,.footer-links a:hover{color:var(--nd-cyan)}
+.site-header nav a{transition:color .2s ease}
+.site-header nav.open{background:#0b1e34}
+.head-actions select{color:#f6e8ca;border-color:rgba(216,182,110,.45);background:#0d2741}
+.bag,.menu-btn,.btn.primary{background:linear-gradient(135deg,#d9b96f,#a9813f);color:#101e30;border:1px solid #f2d99c}
+.bag i{background:#102c48;color:#f8e9c8}
+.hero{
+ position:relative;isolation:isolate;overflow:hidden;
+ background:
+  radial-gradient(ellipse at 76% 45%,rgba(34,103,145,.48),transparent 42%),
+  radial-gradient(ellipse at 18% 15%,rgba(141,217,237,.12),transparent 36%),
+  linear-gradient(125deg,#071426 0%,#0b2039 52%,#102f4c 100%);
+ border-bottom:1px solid rgba(216,182,110,.24)
+}
+.hero:before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.26;
+ background-image:linear-gradient(115deg,transparent 48%,rgba(141,217,237,.12) 49%,transparent 50%),
+ radial-gradient(circle at 1px 1px,rgba(255,255,255,.7) 1px,transparent 1.6px);
+ background-size:100% 100%,58px 58px
+}
+.hero:after{
+ content:"";position:absolute;z-index:-1;right:0;bottom:0;width:58%;height:62%;opacity:.19;pointer-events:none;
+ background-repeat:no-repeat;background-position:center bottom;background-size:contain;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 360' fill='none'%3E%3Cg stroke='%238dd9ed' stroke-width='2'%3E%3Cpath d='M0 270H900M110 270L205 95L300 270M205 95V270M300 270L430 155L560 270M430 155V270M560 270L700 75L840 270M700 75V270'/%3E%3Cpath d='M205 95L110 270M205 95L300 270M700 75L560 270M700 75L840 270M0 286H900' opacity='.65'/%3E%3C/g%3E%3C/svg%3E")
+}
+.hero-copy{position:relative;z-index:1}
+.eyebrow{color:var(--nd-cyan)}
+.hero h1{color:#fff4df;text-shadow:0 5px 30px rgba(0,0,0,.25)}
+.hero h1 em,.occasion-intro h2 em,.delivery-section h2 em{color:var(--nd-gold)}
+.hero-copy p,.occasion-intro p,.delivery-section p,.contact-section p{color:#c8d1dc}
+.hero-note{color:#c2c7d0}
+.hero-note span{color:var(--nd-cyan)}
+.btn{border-color:var(--nd-gold);border-radius:8px}
+.btn.primary:hover{background:linear-gradient(135deg,#f0d79c,#bd9652);color:#101e30}
+.btn.ghost{color:#f6e8ca;background:rgba(255,255,255,.04);border-color:rgba(216,182,110,.55)}
+.hero-frame{background:linear-gradient(145deg,#fffaf0,#d9c69f);border-color:var(--nd-gold);box-shadow:0 22px 65px rgba(0,0,0,.4),0 0 35px rgba(141,217,237,.12)}
+.plate{background:radial-gradient(ellipse at center,#fffdf8 0 42%,#ead9bb 43% 44%,#fffaf1 45% 65%,#d7bd91 66% 67%,#f7eddd 68%)}
+.trust-strip,.site-stats{background:rgba(9,27,47,.88);border-color:rgba(216,182,110,.2);color:#e9e2d7}
+.trust-strip b{color:var(--nd-cyan)}
+.site-stats strong{color:var(--nd-gold)}.site-stats span{color:#c4ced9}
+.section,.media-section,.contact-section,.reviews-section{background:transparent}
+.section h2,.media-section h2,.contact-section h2{color:#fff1d6}
+.section-head p{color:#c0c9d4}
+.filters .filter{border-color:rgba(216,182,110,.42);color:#e8e2d8;background:rgba(255,255,255,.035)}
+.filters .filter.active,.filters .filter:hover{background:#d8b66e;border-color:#d8b66e;color:#10233a}
+.product-card,.review-form,.review-list{
+ background:rgba(248,244,235,.97);border:1px solid rgba(216,182,110,.48);
+ box-shadow:0 16px 38px rgba(0,0,0,.22)
+}
+.product-info h3{color:#173a59}
+.product-info p{color:#625e60}
+.product-info button{border-color:#173a59;color:#173a59;border-radius:7px}
+.product-info button:hover{background:#173a59;color:#fff}
+.price-lines span{background:#e9e0d0;color:#51464a}
+.product-photo{background:linear-gradient(135deg,#e8dcc8,#fffaf0)}
+.empty-state{color:#d5dce4;border-color:rgba(216,182,110,.5)}
+.occasion-section{background:linear-gradient(120deg,#08182b,#102d49 65%,#173b59);border-block:1px solid rgba(216,182,110,.28)}
+.occasion-list article{border-color:rgba(255,255,255,.16)}
+.occasion-list p{color:#c7d0d9}
+.occasion-list article>svg{color:var(--nd-cyan)}
+.media-showcase .media-city{border-color:var(--nd-gold)}
+.media-editorial{background:rgba(12,31,53,.94);border-color:rgba(216,182,110,.4)}
+.media-editorial h3{color:#fff0d5}
+.media-editorial p{color:#c5cfda}
+.media-editorial-link{color:#f4dfb7}
+.delivery-section{background:linear-gradient(120deg,#0c223a,#143a59);border-block:1px solid rgba(141,217,237,.18)}
+.delivery-section h2{color:#fff0d5}
+.delivery-card{background:rgba(255,255,255,.06);border-color:var(--nd-gold);color:#f6e7c8}
+.delivery-card small{color:#c5cfda}
+.contact-form label,.admin-panel label{color:#e3d9c8}
+.contact-form input,.contact-form select,.contact-form textarea{
+ background:rgba(255,255,255,.96);color:#263544;border-color:rgba(216,182,110,.5);border-radius:8px
+}
+.business-location{background:rgba(248,244,235,.97);border-color:var(--nd-gold)}
+footer{background:#040d1b;border-top:1px solid rgba(216,182,110,.25)}
+.footer-brand b{color:#fff1d6}
+.drawer{background:#fdf8ef}
+.toast{background:#071426;border:1px solid var(--nd-gold)}
+.nova-launcher{background:#0b2038;color:#fff0d5;border-color:var(--nd-gold)}
+.nova-panel{background:#fdf8ef;border-color:var(--nd-gold)}
+.nova-head{background:#0b2038}
+.nova-user{background:#173a59}
+.install-app-btn,.head-actions .install-app-btn{background:#0b2038!important;color:#f6e8ca!important;border-color:var(--nd-gold)!important}
+.reviews-section{background:transparent}
+.review-card{background:#fffdf9}
+@media(max-width:850px){.site-header nav{background:rgba(7,20,38,.98)}}
+@media(prefers-reduced-motion:reduce){.site-header nav a{transition:none}}

@@ -55,38 +55,32 @@ for table in ("products", "orders", "media", "reviews", "settings",
               "novelty_analytics_visits", "novelty_analytics_downloads"):
     assert DB.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 1, table
 
-
-# Verify the live Worker/UI/Gmail mailer agree on one protected recovery flow.
+# Verify the Worker and the dedicated administrator login page agree on one recovery flow.
 worker = (ROOT / "cloudflare" / "worker.js").read_text(encoding="utf-8")
-app = (ROOT / "app.js").read_text(encoding="utf-8")
+login = (ROOT / "admin-login.html").read_text(encoding="utf-8")
 assert 'const ADMIN_EMAIL = "irched2521@gmail.com"' in worker
-assert "const adminEmail='irched2521@gmail.com'" in app
-assert "value=\"irched2521@gmail.com\" readonly" in app
+assert "const ADMIN='irched2521@gmail.com'" in login
+assert 'value="irched2521@gmail.com" readonly' in login
 assert 'path === "/api/auth/forgot-password"' in worker
 assert 'path === "/api/auth/reset-password"' in worker
 assert "new URL(env.MAILER_WEBHOOK_URL)" in worker
-assert 'mailerUrl.searchParams.set("key", env.MAILER_WEBHOOK_KEY)' in worker
+assert 'mailerUrl.searchParams.set("key",env.MAILER_WEBHOOK_KEY)' in worker
 assert 'mailResult?.ok !== true' in worker, "Worker must reject unsuccessful mailer responses"
 assert 'String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,"0")' in worker
 assert 'now+600' in worker, "Recovery codes must expire after 10 minutes"
 assert 'recovery.attempts >= 5' in worker, "Recovery code attempts must be limited"
 assert 'session_version=session_version+1' in worker, "Password reset must invalidate existing sessions"
 assert 'DELETE FROM auth_recovery_codes WHERE email=?' in worker, "Recovery code must be single-use"
-assert "noveltyAdminForgot" in app and "noveltyAdminReset" in app
-assert 'pattern="[0-9]{6}"' in app
-assert "/api/auth/forgot-password" in app and "/api/auth/reset-password" in app
+assert "forgot-password" in login and "reset-password" in login
+assert 'pattern="[0-9]{6}"' in login
+assert "post('forgot-password'" in login and "post('reset-password'" in login
 
-# Password length is deliberately user-chosen: require a non-empty value and
-# matching confirmation, but do not impose an application-level min/max.
-assert worker.count('if (!password) return fail("Password is required",400,origin);') >= 3, (
-    "Setup, recovery, and password-change paths must reject an empty password"
-)
-assert worker.count('if (password !== confirmation) return fail("Password confirmation does not match",400,origin);') >= 3, (
-    "Setup, recovery, and password-change paths must verify password confirmation"
-)
+# Password length is user-chosen: non-empty and confirmed, with no application min/max.
+assert worker.count('if (!password) return fail("Password is required",400,origin);') >= 3
+assert worker.count('if (password !== confirmation) return fail("Password confirmation does not match",400,origin);') >= 3
 assert "password.length <" not in worker and "password.length >" not in worker
 assert "Password must be between 18 and 20 characters" not in worker
-assert 'minlength="18"' not in app and 'maxlength="20"' not in app
-assert 'name="password" type="password"' in app and 'name="confirmPassword" type="password"' in app
+assert 'minlength="18"' not in login and 'maxlength="20"' not in login
+assert 'id="newPassword" type="password"' in login and 'id="confirmPassword" type="password"' in login
 
-print("Admin reset test passed: authentication records cleared; all shop data preserved; password length is user-chosen with required confirmation.")
+print("Admin reset test passed: authentication records cleared; shop data preserved; dedicated login and recovery flow verified.")

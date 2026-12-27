@@ -62,3 +62,5 @@ jobs:
         run: python cloudflare/tests/validate-preview-isolation.py
       - name: Validate ImageKit media configuration
         run: python cloudflare/tests/validate-imagekit-media.py
+      - name: Validate Gmail recovery mailer contract
+        run: python cloudflare/tests/validate-gmail-mailer.py

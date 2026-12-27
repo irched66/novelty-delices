@@ -54,7 +54,7 @@
    try{
      await post('bootstrap',{email:email.value,code:document.getElementById('code').value.trim(),password,confirmPassword});
      form.reset();show('تم إنشاء حساب المشرف. افتح صفحة الدخول الآن.',true);
-     setTimeout(()=>location.replace('/'),1800);
+     setTimeout(()=>location.replace('/admin-login.html'),1800);
    }catch(e){show(e.message);create.disabled=false;}
  });
 })();

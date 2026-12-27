@@ -123,7 +123,7 @@ async function route(request, env, origin) {
   // Branch previews share the production API only for public, read-only content.
   // Authentication, orders, review submissions, analytics and every mutation are denied.
   if (isPreviewOrigin(origin)) {
-    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews"].includes(path);
+    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/community/submissions","/api/ads"].includes(path);
     const mediaRead = path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD");
     if (!publicRead && !mediaRead) return fail("This deployment is a read-only preview. Administration and writes are disabled.",403,origin);
   }
@@ -451,7 +451,7 @@ async function route(request, env, origin) {
     if (!x) return fail("Invalid suggestion",400,origin);
     const message=clean(x.message,2000), author=clean(x.author_name,100), email=clean(x.email,254);
     if (message.length<5) return fail("الاقتراح قصير جداً.",400,origin);
-    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return fail("Invalid email address",400,origin);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Invalid email address",400,origin);
     await env.DB.prepare("INSERT INTO visitor_suggestions(id,author_name,email,message,status) VALUES(?,?,?,?, 'pending')").bind(id(),author,email,message).run();
     return response({ok:true,message:"شكراً لك، وصل اقتراحك إلى إدارة NOVELTY."},201,origin);
   }

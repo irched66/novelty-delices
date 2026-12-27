@@ -384,3 +384,364 @@ footer .footer-brand span,footer p{color:#aebdcc}
   html{scroll-behavior:auto}
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* NOVELTY 2027 — high-contrast midnight-blue reading theme */
+:root{
+ --wine:#d9b978;--wine2:#101d35;--gold:#e6c27a;--cream:#101a2d;
+ --ink:#f4f6fb;--muted:#c4ccda;--line:rgba(211,190,145,.28);
+ --white:#17243a;--shadow:0 18px 50px rgba(0,0,0,.28);
+}
+html,body{background:#0b1425;color:#f4f6fb}
+body{
+ background:radial-gradient(ellipse at 78% 8%,rgba(63,94,139,.30),transparent 38%),
+ linear-gradient(145deg,#0b1425 0%,#14233b 52%,#101a2d 100%);
+ color:#f4f6fb;
+}
+.site-header{background:rgba(11,20,37,.94);border-bottom:1px solid rgba(230,194,122,.28);backdrop-filter:blur(14px)}
+.brand b,.site-header nav,.site-header nav a,.head-actions select{color:#f4f6fb}
+.brand small{color:#e6c27a}
+.site-header nav a:hover,.footer-links a:hover{color:#f0cf8b}
+.hero{
+ background:radial-gradient(ellipse at 78% 42%,rgba(93,119,158,.30),transparent 36%),
+ linear-gradient(115deg,rgba(11,20,37,.92),rgba(25,42,67,.78));
+}
+.hero h1,.section h2,.media-section h2,.contact-section h2{color:#fff}
+.hero-copy p,.section-head p,.occasion-intro p,.delivery-section p,.contact-section p{
+ color:#d1d8e4;
+}
+.hero-note{color:#d1d8e4}
+.hero-frame,.hero-video-wrap{background:rgba(17,30,50,.76);border-color:#d5b675}
+.plate{background:radial-gradient(ellipse at center,#fdfaf2 0 42%,#ddc89f 43% 44%,#fffaf1 45% 65%,#c8ad7d 66% 67%,#eee0c6 68%)}
+.trust-strip,.site-stats{
+ background:rgba(19,33,54,.88);border-color:rgba(211,190,145,.24);color:#e7ebf2
+}
+.trust-strip span,.site-stats span{color:#d2d9e5}
+.site-stats strong{color:#f0cf8b}
+.section,.media-section,.reviews-section,.planner-section,.contact-section{
+ background:rgba(12,22,39,.36);color:#f4f6fb
+}
+.section h2,.media-section h2,.contact-section h2,.reviews-section h2,.planner-section h2{
+ color:#fff
+}
+.eyebrow{color:#f0cf8b}
+.filter{border-color:rgba(230,194,122,.42);color:#e7ebf2;background:rgba(255,255,255,.04)}
+.filter.active,.filter:hover{background:#d3ae69;border-color:#d3ae69;color:#172238}
+.product-card,.review-form,.review-list,.review-card,.planner-card,.media-editorial{
+ background:rgba(22,37,60,.94);border:1px solid rgba(230,194,122,.25);color:#f4f6fb;
+ box-shadow:0 12px 32px rgba(0,0,0,.22)
+}
+.product-info h3,.media-editorial h3{color:#f0cf8b}
+.product-info p,.media-editorial p,.review-empty{color:#d0d8e5}
+.product-photo{background:linear-gradient(135deg,#243752,#17263e);color:#f0cf8b}
+.price-lines span{background:rgba(230,194,122,.13);color:#f5dfb2}
+.product-info button{border-color:#d8b875;color:#f3d99f}
+.product-info button:hover{background:#d3ae69;color:#172238}
+.empty-state{border-color:rgba(230,194,122,.4);color:#e0e6ef;background:rgba(16,29,49,.72)}
+.occasion-section{background:linear-gradient(125deg,#111d32,#1b2e4b);color:#f4f6fb}
+.occasion-intro h2,.delivery-section h2{color:#fff}
+.occasion-list h3{color:#fff}
+.occasion-list p{color:#cbd4e2}
+.occasion-list article{border-color:rgba(255,255,255,.16)}
+.delivery-section{background:linear-gradient(125deg,rgba(25,42,67,.96),rgba(15,27,46,.96));color:#f4f6fb}
+.delivery-card{background:rgba(255,255,255,.06);color:#f3d99f}
+.delivery-card small{color:#d0d8e5}
+.contact-form label,.review-form label,.admin-panel label{color:#e4e9f1}
+.contact-form input,.contact-form select,.contact-form textarea,
+.review-form input,.review-form select,.review-form textarea,
+.planner-card input,.planner-card select,.planner-card textarea,
+.admin-panel input,.admin-panel select{
+ background:#f7f8fb;color:#172238;border:1px solid #b9c4d4;
+}
+.contact-form input::placeholder,.review-form input::placeholder,
+.contact-form textarea::placeholder{color:#647187;opacity:1}
+.form-note,.planner-note{color:#d0d8e5}
+.review-card{background:rgba(12,22,39,.72)}
+.review-card small{color:#c4ccda}
+.review-stars{color:#f0cf8b}
+.review-status{color:#9ce2b2}
+.location-tools,.business-location{
+ background:rgba(22,37,60,.94);border-color:rgba(230,194,122,.35);color:#f4f6fb
+}
+.location-status,.business-location-copy p,.business-location-copy small{color:#d0d8e5}
+.business-location-copy h3{color:#f0cf8b}
+.map-link{color:#f0cf8b}
+.media-editorial-link{color:#f3d99f}
+footer{background:#080f1c;color:#f4f6fb;border-top:1px solid rgba(230,194,122,.25)}
+footer p,footer a,footer button{color:#d5dce8}
+.drawer{background:#111e33;color:#f4f6fb}
+.drawer h2{color:#f0cf8b}
+.admin-warning{background:rgba(230,194,122,.12);color:#f3dfb9}
+.admin-tabs button{color:#e8edf5;border-color:rgba(230,194,122,.3)}
+.admin-tabs button.active{background:#d3ae69;color:#172238}
+.toast{background:#d3ae69;color:#172238}
+.nova-panel{background:#14233b;border-color:rgba(230,194,122,.4)}
+.nova-messages{color:#f4f6fb}
+.nova-bot{background:#263b59;color:#f4f6fb}
+.nova-user{background:#b78e4b;color:#111d31}
+.nova-disclaimer{color:#cbd4e2}
+.nova-quick{border-color:rgba(230,194,122,.25)}
+.nova-quick button{background:#1b2e4b;color:#f3d99f;border-color:rgba(230,194,122,.4)}
+.nova-compose{border-color:rgba(230,194,122,.25)}
+.nova-launcher{background:#172943;color:#f3d99f}
+.install-app-btn{background:#d3ae69!important;color:#172238!important;border-color:#f0cf8b!important}
+.btn.primary{background:#d3ae69;border-color:#d3ae69;color:#172238}
+.btn.primary:hover{background:#f0cf8b}
+.btn.ghost{border-color:#d8b875;color:#f3d99f;background:rgba(255,255,255,.04)}
+:focus-visible{outline:3px solid #f0cf8b!important;outline-offset:3px}
+@media(max-width:850px){
+ .site-header nav{background:#111e33;border-color:rgba(230,194,122,.3)}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+
+/* NOVELTY 2027 — final form contrast corrections */
+.contact-form{
+  background:#f7f4ec;
+  color:#203246;
+}
+.contact-form label{
+  color:#24384e!important;
+  font-weight:600;
+}
+.contact-form .form-note{
+  color:#526276!important;
+}
+.contact-form input,
+.contact-form select,
+.contact-form textarea{
+  background:#fff!important;
+  color:#172238!important;
+  border:1px solid #aebbd0!important;
+}
+.contact-form input::placeholder,
+.contact-form textarea::placeholder{
+  color:#647187!important;
+  opacity:1;
+}
+.planner-card{
+  color:#f4f6fb;
+}
+.planner-fields label,
+.planner-card label{
+  color:#f0e7d3!important;
+  font-weight:600;
+}
+.planner-fields input,
+.planner-fields select,
+.planner-card input,
+.planner-card select,
+.planner-card textarea{
+  background:#fff!important;
+  color:#172238!important;
+  border:1px solid #aebbd0!important;
+}
+.planner-fields input::placeholder,
+.planner-card input::placeholder,
+.planner-card textarea::placeholder{
+  color:#647187!important;
+  opacity:1;
+}
+.planner-note{
+  color:#d5deea!important;
+}
+.review-form label,
+.admin-panel label{
+  color:#f0e7d3!important;
+}
+.review-form input,
+.review-form select,
+.review-form textarea,
+.admin-panel input,
+.admin-panel select,
+.admin-panel textarea{
+  background:#fff!important;
+  color:#172238!important;
+}
+.review-form input::placeholder,
+.review-form textarea::placeholder,
+.admin-panel input::placeholder,
+.admin-panel textarea::placeholder{
+  color:#647187!important;
+  opacity:1;
+}
+.site-header nav a:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible{
+  outline:3px solid #f0cf8b!important;
+  outline-offset:3px;
+}
+@media(max-width:600px){
+  .contact-form label,
+  .planner-fields label,
+  .planner-card label,
+  .review-form label,
+  .admin-panel label{
+    font-size:13px;
+    line-height:1.6;
+  }
+  .contact-form input,
+  .contact-form select,
+  .contact-form textarea,
+  .planner-card input,
+  .planner-card select,
+  .planner-card textarea,
+  .review-form input,
+  .review-form select,
+  .review-form textarea,
+  .admin-panel input,
+  .admin-panel select,
+  .admin-panel textarea{
+    min-height:46px;
+    font-size:16px;
+  }
+}
+
+
+/* NOVELTY DÉLICES — warm patisserie identity (replace midnight blue) */
+:root{
+  --wine:#641c31;--wine2:#3f1020;--gold:#b99354;--cream:#faf6ef;
+  --ink:#30262a;--muted:#80747a;--line:#e9dfd3;--white:#fffdf9;
+  --shadow:0 18px 50px rgba(61,23,32,.09);
+}
+html,body{background:#faf6ef!important;color:#30262a!important}
+body{
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(185,147,84,.10),transparent 34%),
+    radial-gradient(ellipse at 88% 35%,rgba(100,28,49,.045),transparent 32%),
+    linear-gradient(180deg,#fffdf9 0%,#f8f1e7 48%,#fffdf9 100%)!important;
+  color:#30262a!important;
+}
+.site-header,.site-header nav{background:#fffdf9!important;color:#55474c!important}
+.site-header{border-bottom:1px solid #e9dfd3!important}
+.site-header nav a{color:#55474c!important}
+.site-header nav a:hover{color:#b99354!important}
+.hero{
+  background:
+    radial-gradient(ellipse at 78% 44%,rgba(185,147,84,.16),transparent 35%),
+    linear-gradient(115deg,#fffdf9 0%,#f5ecdf 52%,#fffaf2 100%)!important;
+}
+.trust-strip,.section,.media-section,.contact-section,.reviews-section{
+  background:transparent!important;color:#30262a!important;
+}
+.section h2,.media-section h2,.contact-section h2,.reviews-section h2,
+.planner-intro h2{color:#3f1020!important}
+.product-card,.media-editorial,.planner-card,.contact-form,.review-form{
+  background:#fffdf9!important;color:#30262a!important;
+  border:1px solid #e9dfd3!important;box-shadow:0 12px 32px rgba(61,23,32,.07)!important;
+}
+.product-photo{background:linear-gradient(135deg,#f3e7d7,#fffaf2)!important;color:#9b7446!important}
+.product-info h3{color:#641c31!important}
+.product-info p,.section-head p,.contact-section p,.media-editorial p{color:#80747a!important}
+.filter.active,.filter:hover,.product-info button:hover,.admin-tabs button.active{
+  background:#641c31!important;border-color:#641c31!important;color:#fff!important;
+}
+.occasion-section{
+  background:linear-gradient(125deg,#3f1020 0%,#641c31 58%,#4a182b 100%)!important;
+  color:#fff8ef!important;
+}
+.occasion-intro h2,.occasion-list h3{color:#fff8ef!important}
+.occasion-intro p,.occasion-list p{color:#e6d5d0!important}
+.delivery-section{background:linear-gradient(120deg,#f0e5d6,#faf5ed)!important;color:#30262a!important}
+.delivery-section h2{color:#3f1020!important}
+.delivery-card{background:#fffaf2!important;color:#641c31!important}
+footer{background:#2e101b!important;color:#f4e8d7!important;border-top:1px solid rgba(185,147,84,.35)!important}
+footer p,footer a,footer button{color:#e8d9cf!important}
+.drawer{background:#fffaf3!important;color:#30262a!important;border-inline-start:2px solid #b99354!important}
+.drawer h2{color:#641c31!important}
+.toast{background:#3f1020!important;color:#fff4df!important;border:1px solid #b99354!important}
+.assistant-panel{background:#fffaf2!important;color:#30262a!important;border:1px solid #d9c49e!important}
+.assistant-panel header{background:#641c31!important;color:#fff4df!important}
+.assistant-message{background:#f1e7d9!important;color:#40343a!important}
+.assistant-message.user{background:#641c31!important;color:#fff!important}
+.assistant-panel form button{background:#641c31!important;color:#fff!important}
+.nova-panel{background:#fffaf2!important;color:#30262a!important;border-color:#d9c49e!important}
+.nova-bot{background:#f1e7d9!important;color:#40343a!important}
+.nova-user{background:#641c31!important;color:#fff!important}
+.nova-quick button{background:#fffdf9!important;color:#641c31!important;border:1px solid #d9c49e!important}
+.nova-launcher{background:#641c31!important;color:#fff4df!important;border:1px solid #b99354!important}
+.sales-assistant .assistant-launch{background:linear-gradient(130deg,#b99354,#d9bd83)!important;color:#3f1020!important}
+.contact-form label,.review-form label,.planner-fields label,.admin-panel label{color:#51434a!important}
+.contact-form input,.contact-form select,.contact-form textarea,
+.review-form input,.review-form select,.review-form textarea,
+.planner-card input,.planner-card select,.planner-card textarea,
+.admin-panel input,.admin-panel select,.admin-panel textarea{
+  background:#fff!important;color:#30262a!important;border:1px solid #d8cbbb!important;
+}
+.contact-form input::placeholder,.review-form input::placeholder,
+.contact-form textarea::placeholder,.review-form textarea::placeholder{color:#8b7d78!important}
+.btn.primary{background:#641c31!important;border-color:#641c31!important;color:#fff!important}
+.btn.primary:hover{background:#3f1020!important}
+.btn.ghost{color:#641c31!important;border-color:#641c31!important;background:transparent!important}
+@media(max-width:850px){
+  .site-header nav{background:#fffdf9!important;color:#55474c!important;border-color:#e9dfd3!important}
+}
+
+
+/* NOVELTY DÉLICES — readable black text in every form field */
+input, select, textarea,
+.contact-form input, .contact-form select, .contact-form textarea,
+.review-form input, .review-form select, .review-form textarea,
+.planner-card input, .planner-card select, .planner-card textarea,
+.planner-fields input, .planner-fields select,
+.admin-panel input, .admin-panel select, .admin-panel textarea,
+.drawer input, .drawer select, .drawer textarea {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  caret-color: #111111 !important;
+  background-color: #ffffff !important;
+}
+input::placeholder, textarea::placeholder,
+.contact-form input::placeholder, .contact-form textarea::placeholder,
+.review-form input::placeholder, .review-form textarea::placeholder,
+.planner-card input::placeholder, .planner-card textarea::placeholder,
+.admin-panel input::placeholder, .admin-panel textarea::placeholder {
+  color: #555555 !important;
+  -webkit-text-fill-color: #555555 !important;
+  opacity: 1 !important;
+}
+select option {
+  color: #111111 !important;
+  background: #ffffff !important;
+}
+.contact-form label, .review-form label,
+.planner-fields label, .planner-card label,
+.admin-panel label, .drawer label {
+  color: #242020 !important;
+}
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: #111111 !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+}
+
+
+/* Keep administrator access visible in the storefront header */
+.admin-access{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:8px 13px;border:1px solid #b99354;
+  border-radius:22px;background:#641c31;color:#fff!important;
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
+.admin-access:hover{background:#3f1020;color:#fff!important}
+@media(max-width:560px){
+  .admin-access{min-height:36px;padding:7px 9px;font-size:11px}
+}
+
+/* NOVELTY DÉLICES — weekly taste spotlight */
+.weekly-taste-section{padding:clamp(28px,5vw,64px) 20px;background:linear-gradient(120deg,#3f1020 0%,#641c31 58%,#7b3444 100%);color:#fff}
+.weekly-taste-inner{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(260px,.95fr);gap:clamp(22px,4vw,48px);align-items:center}
+.weekly-taste-copy .eyebrow{color:#f0d7a6}.weekly-taste-copy h2{margin:8px 0 14px;color:#fff;font-size:clamp(1.65rem,4vw,2.6rem)}
+.weekly-taste-copy h3{margin:0 0 10px;color:#f5dba9;font-size:clamp(1.3rem,3vw,2rem)}.weekly-taste-copy p{color:#fff;line-height:1.9}
+.weekly-taste-inner>img{width:100%;max-height:390px;aspect-ratio:4/3;object-fit:cover;border-radius:22px;border:1px solid #d9bd83;box-shadow:0 18px 45px #17050c66}
+.weekly-taste-prices{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.weekly-taste-prices span{padding:9px 13px;border-radius:999px;background:#fff;color:#3f1020;font-size:.92rem}
+.weekly-taste-copy .btn{background:#f0d7a6;color:#3f1020;border-color:#f0d7a6;min-height:46px}
+@media(max-width:700px){.weekly-taste-inner{grid-template-columns:1fr}.weekly-taste-inner>img{grid-row:1;max-height:260px}.weekly-taste-section{padding-inline:16px}}

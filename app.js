@@ -72,9 +72,15 @@ function renderProducts(cat='all'){
 function renderCart(){
  $('#cartCount').textContent=cart.length;const host=$('#cartItems');host.innerHTML='';
  if(!cart.length){host.textContent=lang==='fr'?'Votre demande est vide.':lang==='en'?'Your request is empty.':'لم تضف أي منتج بعد.';return}
- cart.forEach((x,i)=>{const row=document.createElement('div');row.className='cart-row';const name=document.createElement('span');name.textContent=x.title+' · '+(x.priceType||'السعر عند الاستفسار');const price=document.createElement('b');price.textContent=Number(x.price)>0?Number(x.price).toLocaleString('fr-DZ')+' دج':(lang==='fr'?'Sur demande':lang==='en'?'On request':'السعر عند الاستفسار');const remove=document.createElement('button');remove.textContent=lang==='fr'?'Supprimer':lang==='en'?'Remove':'حذف';remove.dataset.remove=String(i);row.append(name,price,remove);host.append(row)});
+ cart.forEach((x,i)=>{const row=document.createElement('div');row.className='cart-row';const name=document.createElement('span');name.textContent=x.title+' · '+(x.priceType||'السعر عند الاستفسار')+' · '+(x.quantity||1)+' '+(x.price_key==='kg'?'كغ':'وحدة');const price=document.createElement('b');price.textContent=Number(x.price)>0?(Number(x.price*Number(x.quantity||1))).toLocaleString('fr-DZ')+' دج':(lang==='fr'?'Sur demande':lang==='en'?'On request':'السعر عند الاستفسار');const remove=document.createElement('button');remove.textContent=lang==='fr'?'Supprimer':lang==='en'?'Remove':'حذف';remove.dataset.remove=String(i);row.append(name,price,remove);host.append(row)});
  host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);persist();renderCart()});
 }
+window.NOVELTY_ADD_TO_CART=(item)=>{
+ const existing=cart.find(x=>x.product_id===item.product_id&&x.price_key===item.price_key&&x.title===item.title);
+ if(existing)existing.quantity=Number(existing.quantity||1)+Number(item.quantity||1);
+ else cart.push({...item,quantity:Number(item.quantity||1)});
+ persist();renderCart();
+};
 function renderMedia(){const g=$('#mediaGrid');if(!g)return;let host=g.querySelector('.media-dynamic');if(!host){host=document.createElement('div');host.className='media-dynamic';host.style.display='contents';g.append(host)}host.innerHTML='';media.forEach(m=>{const d=document.createElement('div');d.className='media-tile';if(String(m.type).startsWith('video')){const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.src=m.url;d.append(v)}else{const img=document.createElement('img');img.src=m.url;img.alt='NOVELTY DÉLICES';img.loading='lazy';d.append(img)}host.append(d)})}
 function renderAdmin(){const el=$('#adminProductList'),host=$('#adminMediaList');if(el)el.innerHTML='';if(host)host.innerHTML='';}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -135,7 +141,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const api={
   async request(path,options={}){
    const method=String(options.method||'GET').toUpperCase();
-   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
+   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/community/submissions','/api/ads'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
    const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
    const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
@@ -501,4 +507,88 @@ if(novaLauncher){
  });
  document.querySelector('#language')?.addEventListener('change',()=>{translate();load()});
  translate();load();
+})();
+
+
+/* VISITOR CREATIONS, SUGGESTIONS AND PUBLIC PROMOTIONS. */
+(()=>{
+ const api=window.NOVELTY_API;
+ const communityForm=document.querySelector('#communityForm');
+ const suggestionForm=document.querySelector('#suggestionForm');
+ const communityStatus=document.querySelector('#communityStatus');
+ const suggestionStatus=document.querySelector('#suggestionStatus');
+ const communityList=document.querySelector('#communityList');
+ const adsList=document.querySelector('#adsList');
+ const message=(node,value,error=false)=>{if(node){node.textContent=value;node.classList.toggle('error',error)}};
+ async function loadCommunity(){
+  if(!communityList||!api?.request)return;
+  try{
+   const data=await api.request('/api/community/submissions');communityList.replaceChildren();
+   if(!data.items?.length){const p=document.createElement('p');p.className='review-empty';p.textContent='لا توجد مشاركات معتمدة بعد. شاركونا إبداعاتكم!';communityList.append(p);return}
+   data.items.forEach(item=>{
+    const card=document.createElement('article');card.className='review-card';
+    const heading=document.createElement('h3');heading.textContent=String(item.title||'تحضيرة من زوارنا');
+    const author=document.createElement('small');author.textContent=String(item.author_name||'زائر NOVELTY');
+    const description=document.createElement('p');description.textContent=String(item.description||'');
+    card.append(heading,author,description);
+    if(item.media_type==='video'){const video=document.createElement('video');video.src=item.media_url;video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='width:100%;max-height:300px;border-radius:12px';card.append(video)}
+    else{const image=document.createElement('img');image.src=item.media_url;image.alt=String(item.title||'إبداع زائر');image.loading='lazy';image.style.cssText='width:100%;max-height:300px;object-fit:cover;border-radius:12px';card.append(image)}
+    communityList.append(card);
+   });
+  }catch(_){const p=document.createElement('p');p.className='review-empty';p.textContent='تعذر تحميل المشاركات حالياً.';communityList.replaceChildren(p)}
+ }
+ async function loadAds(){
+  if(!adsList||!api?.request)return;
+  try{
+   const data=await api.request('/api/ads');adsList.replaceChildren();
+   if(!data.items?.length){const p=document.createElement('p');p.className='review-empty';p.textContent='لا توجد عروض منشورة حالياً.';adsList.append(p);return}
+   data.items.forEach(item=>{
+    const card=document.createElement('article');card.className='media-editorial';
+    if(item.media_type==='video'){const video=document.createElement('video');video.src=item.media_url;video.controls=true;video.playsInline=true;video.style.cssText='width:100%;max-height:280px;border-radius:12px';card.append(video)}
+    else{const image=document.createElement('img');image.src=item.media_url;image.alt=String(item.title||'عرض NOVELTY');image.loading='lazy';image.style.cssText='width:100%;max-height:280px;object-fit:cover;border-radius:12px';card.append(image)}
+    const title=document.createElement('h3');title.textContent=String(item.title||'عرض NOVELTY');
+    const description=document.createElement('p');description.textContent=String(item.description||'');card.append(title,description);
+    if(item.target_url){const link=document.createElement('a');link.href=item.target_url;link.target='_blank';link.rel='noopener noreferrer';link.className='media-editorial-link';link.textContent='اكتشف العرض';card.append(link)}
+    adsList.append(card);
+   });
+  }catch(_){const p=document.createElement('p');p.className='review-empty';p.textContent='تعذر تحميل العروض حالياً.';adsList.replaceChildren(p)}
+ }
+ if(communityForm){
+  communityForm.addEventListener('submit',async event=>{
+   event.preventDefault();const button=communityForm.querySelector('[type=submit]'),values=new FormData(communityForm),file=values.get('file');
+   if(!api?.request||!file||!file.size){message(communityStatus,'اختر صورة أو فيديو أولاً.',true);return}
+   const isImage=['image/jpeg','image/png','image/webp'].includes(file.type),isVideo=['video/mp4','video/webm'].includes(file.type);
+   if(!isImage&&!isVideo){message(communityStatus,'الصيغ المقبولة: JPG وPNG وWEBP وMP4 وWEBM.',true);return}
+   if(file.size>(isImage?8:50)*1024*1024){message(communityStatus,isImage?'حجم الصورة الأقصى 8 MB.':'حجم الفيديو الأقصى 50 MB.',true);return}
+   let duration=0;
+   if(isVideo){
+    try{
+     const objectUrl=URL.createObjectURL(file),video=document.createElement('video');video.preload='metadata';video.src=objectUrl;
+     duration=await new Promise((resolve,reject)=>{video.onloadedmetadata=()=>resolve(video.duration);video.onerror=()=>reject(new Error('تعذر قراءة مدة الفيديو'));});
+     URL.revokeObjectURL(objectUrl);
+    }catch(_){message(communityStatus,'تعذر التحقق من مدة الفيديو. جرّب ملف MP4 أو WEBM آخر.',true);return}
+    if(!Number.isFinite(duration)||duration<=0||duration>60){message(communityStatus,'يجب ألا تتجاوز مدة الفيديو دقيقة واحدة.',true);return}
+   }
+   button.disabled=true;message(communityStatus,'جارٍ رفع الملف وإرسال المشاركة للمراجعة…');
+   try{
+    const uploadForm=new FormData();uploadForm.append('file',file);uploadForm.append('duration_seconds',String(duration));
+    const uploaded=await api.request('/api/community/upload',{method:'POST',body:uploadForm});
+    await api.request('/api/community/submissions',{method:'POST',body:JSON.stringify({author_name:String(values.get('author_name')||''),title:String(values.get('title')||''),description:String(values.get('description')||''),media_url:uploaded.url,media_type:uploaded.media_type,duration_seconds:duration})});
+    communityForm.reset();message(communityStatus,'شكراً لكم! وصلت مشاركتكم، وستظهر بعد موافقة المشرف.');
+   }catch(error){message(communityStatus,error.message||'تعذر إرسال المشاركة. حاولوا لاحقاً.',true)}
+   finally{button.disabled=false}
+  });
+ }
+ if(suggestionForm){
+  suggestionForm.addEventListener('submit',async event=>{
+   event.preventDefault();const button=suggestionForm.querySelector('[type=submit]'),values=new FormData(suggestionForm);
+   button.disabled=true;message(suggestionStatus,'جارٍ إرسال اقتراحكم…');
+   try{
+    await api.request('/api/suggestions',{method:'POST',body:JSON.stringify({author_name:String(values.get('author_name')||''),email:String(values.get('email')||''),message:String(values.get('message')||'')})});
+    suggestionForm.reset();message(suggestionStatus,'شكراً لكم، وصل اقتراحكم إلى إدارة NOVELTY.');
+   }catch(error){message(suggestionStatus,error.message||'تعذر إرسال الاقتراح حالياً.',true)}
+   finally{button.disabled=false}
+  });
+ }
+ loadCommunity();loadAds();
 })();

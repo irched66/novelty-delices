@@ -13,7 +13,8 @@ function isPreviewOrigin(origin) {
   return /^https:\/\/[a-z0-9-]+\.novelty-delices\.pages\.dev$/i.test(origin) && !ALLOWED_ORIGINS.has(origin);
 }
 const SESSION_TTL = 60 * 60 * 12;
-const ITERATIONS = 210000;
+// Cloudflare Workers WebCrypto supports at most 100,000 PBKDF2 iterations per deriveBits call.
+const ITERATIONS = 100000;
 const ADMIN_EMAIL = "irched2521@gmail.com";
 
 function response(data, status = 200, origin = DEFAULT_ORIGIN, extra = {}) {

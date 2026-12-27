@@ -53,6 +53,18 @@
  const views=['loginForm','forgotForm','resetForm'];
  const show=id=>views.forEach(name=>$(name).hidden=name!==id);
  const status=$('status');
+ // Resolve the correct administrator flow before accepting a password.
+ // When no administrator exists, send the owner to the one-time verified setup page.
+ (async()=>{
+  try{
+   const response=await fetch('https://novelty-delices-api.irched2521.workers.dev/api/health',{cache:'no-store'});
+   if(!response.ok)throw new Error('تعذر التحقق من حالة حساب الإدارة.');
+   const health=await response.json();
+   if(Number(health.adminCount)===0){location.replace('/setup.html');return;}
+  }catch(error){
+   message('تعذر الاتصال بخدمة الإدارة للتحقق من الحساب. أعد تحميل الصفحة بعد قليل.');
+  }
+ })();
  const message=(text,ok=false)=>{status.style.color=ok?'#176b43':'#a12626';status.textContent=text;};
  async function post(path,payload){
   const response=await fetch(API+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
@@ -91,7 +103,6 @@
   event.preventDefault();
   busy($('resetButton'),async()=>{
    const password=$('newPassword').value,confirmPassword=$('confirmPassword').value;
-   if(password.length<18||password.length>20)throw new Error('يجب أن تتكون كلمة المرور من 18 إلى 20 حرفاً.');
    if(password!==confirmPassword)throw new Error('كلمتا المرور غير متطابقتين.');
    const result=await post('reset-password',{email:ADMIN,code:$('code').value.trim(),password,confirmPassword});
    $('resetForm').reset();$('loginForm').reset();show('loginForm');

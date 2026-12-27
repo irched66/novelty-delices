@@ -601,3 +601,83 @@ textarea:focus-visible{
     font-size:16px;
   }
 }
+
+
+/* NOVELTY DÉLICES — warm patisserie identity (replace midnight blue) */
+:root{
+  --wine:#641c31;--wine2:#3f1020;--gold:#b99354;--cream:#faf6ef;
+  --ink:#30262a;--muted:#80747a;--line:#e9dfd3;--white:#fffdf9;
+  --shadow:0 18px 50px rgba(61,23,32,.09);
+}
+html,body{background:#faf6ef!important;color:#30262a!important}
+body{
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(185,147,84,.10),transparent 34%),
+    radial-gradient(ellipse at 88% 35%,rgba(100,28,49,.045),transparent 32%),
+    linear-gradient(180deg,#fffdf9 0%,#f8f1e7 48%,#fffdf9 100%)!important;
+  color:#30262a!important;
+}
+.site-header,.site-header nav{background:#fffdf9!important;color:#55474c!important}
+.site-header{border-bottom:1px solid #e9dfd3!important}
+.site-header nav a{color:#55474c!important}
+.site-header nav a:hover{color:#b99354!important}
+.hero{
+  background:
+    radial-gradient(ellipse at 78% 44%,rgba(185,147,84,.16),transparent 35%),
+    linear-gradient(115deg,#fffdf9 0%,#f5ecdf 52%,#fffaf2 100%)!important;
+}
+.trust-strip,.section,.media-section,.contact-section,.reviews-section{
+  background:transparent!important;color:#30262a!important;
+}
+.section h2,.media-section h2,.contact-section h2,.reviews-section h2,
+.planner-intro h2{color:#3f1020!important}
+.product-card,.media-editorial,.planner-card,.contact-form,.review-form{
+  background:#fffdf9!important;color:#30262a!important;
+  border:1px solid #e9dfd3!important;box-shadow:0 12px 32px rgba(61,23,32,.07)!important;
+}
+.product-photo{background:linear-gradient(135deg,#f3e7d7,#fffaf2)!important;color:#9b7446!important}
+.product-info h3{color:#641c31!important}
+.product-info p,.section-head p,.contact-section p,.media-editorial p{color:#80747a!important}
+.filter.active,.filter:hover,.product-info button:hover,.admin-tabs button.active{
+  background:#641c31!important;border-color:#641c31!important;color:#fff!important;
+}
+.occasion-section{
+  background:linear-gradient(125deg,#3f1020 0%,#641c31 58%,#4a182b 100%)!important;
+  color:#fff8ef!important;
+}
+.occasion-intro h2,.occasion-list h3{color:#fff8ef!important}
+.occasion-intro p,.occasion-list p{color:#e6d5d0!important}
+.delivery-section{background:linear-gradient(120deg,#f0e5d6,#faf5ed)!important;color:#30262a!important}
+.delivery-section h2{color:#3f1020!important}
+.delivery-card{background:#fffaf2!important;color:#641c31!important}
+footer{background:#2e101b!important;color:#f4e8d7!important;border-top:1px solid rgba(185,147,84,.35)!important}
+footer p,footer a,footer button{color:#e8d9cf!important}
+.drawer{background:#fffaf3!important;color:#30262a!important;border-inline-start:2px solid #b99354!important}
+.drawer h2{color:#641c31!important}
+.toast{background:#3f1020!important;color:#fff4df!important;border:1px solid #b99354!important}
+.assistant-panel{background:#fffaf2!important;color:#30262a!important;border:1px solid #d9c49e!important}
+.assistant-panel header{background:#641c31!important;color:#fff4df!important}
+.assistant-message{background:#f1e7d9!important;color:#40343a!important}
+.assistant-message.user{background:#641c31!important;color:#fff!important}
+.assistant-panel form button{background:#641c31!important;color:#fff!important}
+.nova-panel{background:#fffaf2!important;color:#30262a!important;border-color:#d9c49e!important}
+.nova-bot{background:#f1e7d9!important;color:#40343a!important}
+.nova-user{background:#641c31!important;color:#fff!important}
+.nova-quick button{background:#fffdf9!important;color:#641c31!important;border:1px solid #d9c49e!important}
+.nova-launcher{background:#641c31!important;color:#fff4df!important;border:1px solid #b99354!important}
+.sales-assistant .assistant-launch{background:linear-gradient(130deg,#b99354,#d9bd83)!important;color:#3f1020!important}
+.contact-form label,.review-form label,.planner-fields label,.admin-panel label{color:#51434a!important}
+.contact-form input,.contact-form select,.contact-form textarea,
+.review-form input,.review-form select,.review-form textarea,
+.planner-card input,.planner-card select,.planner-card textarea,
+.admin-panel input,.admin-panel select,.admin-panel textarea{
+  background:#fff!important;color:#30262a!important;border:1px solid #d8cbbb!important;
+}
+.contact-form input::placeholder,.review-form input::placeholder,
+.contact-form textarea::placeholder,.review-form textarea::placeholder{color:#8b7d78!important}
+.btn.primary{background:#641c31!important;border-color:#641c31!important;color:#fff!important}
+.btn.primary:hover{background:#3f1020!important}
+.btn.ghost{color:#641c31!important;border-color:#641c31!important;background:transparent!important}
+@media(max-width:850px){
+  .site-header nav{background:#fffdf9!important;color:#55474c!important;border-color:#e9dfd3!important}
+}

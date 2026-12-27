@@ -384,3 +384,44 @@ footer .footer-brand span,footer p{color:#aebdcc}
   html{scroll-behavior:auto}
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* NOVELTY DÉLICES — soft Constantine poster + accessible contrast */
+body{
+  background:
+    linear-gradient(rgba(5,18,34,.86),rgba(5,18,34,.90)),
+    url('/images%20(6).jpeg') center top / cover no-repeat fixed;
+  background-color:#071426;
+}
+@media(max-width:760px){body{background-attachment:scroll;background-position:center top}}
+.site-stats{
+  background:rgba(7,25,44,.88);
+  border-block:1px solid rgba(216,182,110,.28);
+}
+.site-stats strong{color:#f0d99e}
+.site-stats span{color:#e1e9ef}
+.reviews-section{
+  background:rgba(6,20,37,.82);
+  border-block:1px solid rgba(216,182,110,.2);
+}
+.review-form,.review-list{
+  background:rgba(248,244,235,.97);
+  color:#203246;
+  border-color:#d8c49e;
+}
+.review-form label{color:#263d52}
+.review-form input,.review-form select,.review-form textarea{
+  background:#fffdf8;
+  color:#203246;
+  border-color:#c7b88f;
+}
+.review-card{
+  background:#fffdf8;
+  color:#203246;
+  border-color:#d8cbb8;
+}
+.review-card-head strong,.review-card p{color:#203246}
+.review-card small,.review-empty{color:#526477}
+.review-stars{color:#8b641d}
+.review-status{color:#17623d}
+.review-status.error{color:#9b2424}

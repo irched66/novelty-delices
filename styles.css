@@ -722,3 +722,16 @@ select:-webkit-autofill {
   -webkit-text-fill-color: #111111 !important;
   box-shadow: 0 0 0 1000px #ffffff inset !important;
 }
+
+
+/* Keep administrator access visible in the storefront header */
+.admin-access{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:8px 13px;border:1px solid #b99354;
+  border-radius:22px;background:#641c31;color:#fff!important;
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
+.admin-access:hover{background:#3f1020;color:#fff!important}
+@media(max-width:560px){
+  .admin-access{min-height:36px;padding:7px 9px;font-size:11px}
+}

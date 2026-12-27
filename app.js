@@ -130,30 +130,10 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
 /* NOVELTY DÉLICES — shared Cloudflare API integration */
 (()=>{
  const API_BASE='https://novelty-delices-api.irched2521.workers.dev';
- const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev') && location.hostname.toLowerCase()!=='novelty-delices.pages.dev';
- if(PREVIEW_HOST){
-  const banner=document.createElement('div');
-  banner.setAttribute('role','status');
-  banner.textContent=lang==='fr'?'Aperçu sécurisé : catalogue en lecture seule. Administration et commandes désactivées.':lang==='en'?'Safe preview: catalogue is read-only. Admin and orders are disabled.':'نسخة معاينة آمنة: عرض المنتجات فقط. الإدارة والطلبات معطّلة.';
-  banner.style.cssText='position:relative;z-index:9999;padding:10px 14px;text-align:center;background:#fff1d6;color:#704214;font-weight:700;border-bottom:1px solid #e5c78c';
-  document.body.prepend(banner);
-  const adminButton=$('#adminOpen');if(adminButton){adminButton.hidden=true;adminButton.style.display='none';}
-  const adminPanel=$('.admin-drawer');if(adminPanel){adminPanel.hidden=true;adminPanel.style.display='none';}
-  document.addEventListener('submit',event=>{
-   const id=event.target&&event.target.id;
-   if(id==='orderForm'||id==='publicReviewForm'){
-    event.preventDefault();event.stopImmediatePropagation();
-    toast(lang==='fr'?'Action désactivée dans l’aperçu.':lang==='en'?'This action is disabled in preview.':'هذه العملية معطّلة في نسخة المعاينة.');
-   }
-  },true);
- }
  const tokenKey='noveltyAdminToken';
  const api={
   async request(path,options={}){
    const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
-   const method=String(options.method||'GET').toUpperCase();
-   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews'].includes(path)))
-    throw new Error('This preview is read-only. Administration and submissions are disabled.');
    const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
    let res;
@@ -171,75 +151,16 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){products=[];renderProducts();console.warn('NOVELTY API products:',err.message);}
  }
  async function loadPublicMedia(){
-  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.url||x.file_key,type:x.media_type,url:x.url||x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
+  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
  }
  const adminDrawer=$('.admin-drawer');
- if(adminDrawer && !PREVIEW_HOST){
+ if(adminDrawer){
   const auth=document.createElement('div');auth.id='noveltyAdminAuth';auth.style.cssText='padding:14px;margin:12px 0;border:1px solid #d8c6b3;border-radius:12px;display:grid;gap:8px';
-  auth.innerHTML=
-   '<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" value="irched2521@gmail.com" readonly autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button><button class="btn ghost" id="noveltyShowForgot" type="button">نسيت كلمة المرور؟</button></form>'+
-   '<form id="noveltyAdminBootstrap" hidden style="display:grid;gap:8px"><strong>إعداد حساب المشرف الأول</strong><p>يظهر هذا الإعداد مرة واحدة فقط عند عدم وجود حساب مشرف. أرسل رمز تحقق إلى البريد الرسمي، ثم أدخله لاختيار كلمة المرور.</p><label>البريد الرسمي<input name="email" type="email" value="irched2521@gmail.com" readonly></label><button class="btn ghost" id="noveltyBootstrapSendCode" type="button">إرسال رمز التحقق إلى البريد</button><label>رمز التحقق من البريد<input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required></label><label>كلمة المرور الجديدة<input name="password" type="password" autocomplete="new-password" required></label><label>إعادة كتابة كلمة المرور<input name="confirmPassword" type="password" autocomplete="new-password" required></label><button class="btn primary" type="submit">إنشاء حساب المشرف</button></form>'+
-   '<form id="noveltyAdminForgot" hidden style="display:grid;gap:8px"><strong>استعادة كلمة المرور</strong><p>أدخل بريد المشرف الرسمي، وسنرسل إليه رمز تحقق من 6 أرقام.</p><label>البريد الإلكتروني للمشرف<input name="email" type="email" value="irched2521@gmail.com" readonly autocomplete="username" required></label><button class="btn primary" type="submit">إرسال رمز التحقق</button><button class="btn ghost" id="noveltyBackLogin" type="button">العودة لتسجيل الدخول</button></form>'+
-   '<form id="noveltyAdminReset" hidden style="display:grid;gap:8px"><strong>تعيين كلمة مرور جديدة</strong><p>أدخل الرمز المكوّن من 6 أرقام الذي وصلك في البريد، ثم اختر كلمة مرور جديدة وأعد كتابتها للتأكيد.</p><label>رمز التحقق من البريد<input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required></label><label>البريد الإلكتروني<input name="email" type="email" value="irched2521@gmail.com" readonly></label><label>كلمة المرور الجديدة<input name="password" type="password" autocomplete="new-password" required></label><label>تأكيد كلمة المرور<input name="confirmPassword" type="password" autocomplete="new-password" required></label><button class="btn primary" type="submit">تأكيد الرمز وتغيير كلمة المرور</button><button class="btn ghost" id="noveltyResendCode" type="button">إعادة إرسال رمز جديد</button></form>'+
-   
-   '<small id="noveltyAdminStatus" role="status">الدخول مخصص للبريد الرسمي للمشرف.</small><button type="button" id="noveltyAdminLogout" class="btn ghost" hidden>تسجيل الخروج</button>';
+  auth.innerHTML='<form id="noveltyAdminLogin" style="display:grid;gap:8px"><strong>دخول الإدارة الآمنة</strong><label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">دخول</button></form><small id="noveltyAdminStatus">الدخول مخصص للمشرف المعتمد. إذا لم يوجد حساب مشرف بعد، استخدم إعداد المشرف الأول مرة واحدة فقط.</small><details><summary>إعداد المشرف الأول فقط</summary><form id="noveltyAdminBootstrap" style="display:grid;gap:8px;margin-top:10px"><label>رمز الإعداد السري من Cloudflare<input name="secret" type="password" autocomplete="off" required></label><label>بريد المشرف<input name="email" type="email" autocomplete="email" required></label><label>كلمة مرور جديدة (12 حرفاً على الأقل)<input name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></label><button class="btn primary" type="submit">إنشاء حساب المشرف الأول</button></form></details><button type="button" id="noveltyAdminLogout" class="btn ghost">تسجيل الخروج</button>';
   adminDrawer.insertBefore(auth,adminDrawer.children[1]||null);
-  const authViews=['noveltyAdminLogin','noveltyAdminBootstrap','noveltyAdminForgot','noveltyAdminReset'];
-  const showAuthView=id=>authViews.forEach(view=>{const el=$('#'+view);if(el)el.hidden=view!==id;});
-  const authStatus=$('#noveltyAdminStatus');
-  const adminEmail='irched2521@gmail.com';
-  const tokenExists=()=>!!sessionStorage.getItem(tokenKey);
-  $('#noveltyAdminLogin').onsubmit=async e=>{
-   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
-   try{const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify({email:adminEmail,password:f.get('password')})});sessionStorage.setItem(tokenKey,d.token);auth.hidden=true;$('#noveltyAdminLogout').hidden=false;authStatus.textContent='تم تسجيل الدخول بنجاح.';await loadAdmin();}
-   catch(err){authStatus.textContent='تعذر الدخول: '+err.message;}
-   finally{b.disabled=false;}
-  };
-  $('#noveltyBootstrapSendCode').onclick=async()=>{
-   const b=$('#noveltyBootstrapSendCode');b.disabled=true;
-   try{await api.request('/api/auth/bootstrap-request',{method:'POST',body:JSON.stringify({email:adminEmail})});authStatus.textContent='إذا كان البريد الرسمي صحيحاً، سيصلك رمز التحقق خلال لحظات. صلاحيته 10 دقائق.';}
-   catch(err){authStatus.textContent='تعذر إرسال رمز التحقق: '+err.message;}
-   finally{b.disabled=false;}
-  };
-  $('#noveltyAdminBootstrap').onsubmit=async e=>{
-   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
-   if(f.get('password')!==f.get('confirmPassword')){authStatus.textContent='كلمتا المرور غير متطابقتين.';b.disabled=false;return;}
-   try{await api.request('/api/auth/bootstrap',{method:'POST',body:JSON.stringify({email:adminEmail,code:String(f.get('code')||'').trim(),password:f.get('password'),confirmPassword:f.get('confirmPassword')})});e.target.reset();showAuthView('noveltyAdminLogin');authStatus.textContent='تم إنشاء حساب المشرف بعد التحقق من البريد. سجّل الدخول الآن.';}
-   catch(err){authStatus.textContent='تعذر إنشاء الحساب: '+err.message;}
-   finally{b.disabled=false;}
-  };
-  $('#noveltyShowForgot').onclick=()=>showAuthView('noveltyAdminForgot');
-  $('#noveltyBackLogin').onclick=()=>showAuthView('noveltyAdminLogin');
-  $('#noveltyAdminForgot').onsubmit=async e=>{
-   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');
-   const email=String(f.get('email')||'').trim().toLowerCase();
-   if(!email){authStatus.textContent='أدخل البريد الإلكتروني أولاً.';return;}
-   b.disabled=true;
-   try{
-    await api.request('/api/auth/forgot-password',{method:'POST',body:JSON.stringify({email})});
-    $('#noveltyAdminReset').elements.email.value=email;
-    showAuthView('noveltyAdminReset');authStatus.textContent='إذا كان هذا هو البريد الرسمي، فسيصلك رمز من 6 أرقام. أدخله خلال 10 دقائق.';
-   }catch(err){authStatus.textContent='تعذر إرسال الرمز: '+err.message;}
-   finally{b.disabled=false;}
-  };
-  $('#noveltyResendCode').onclick=async()=>{
-   const email=$('#noveltyAdminReset').elements.email.value;
-   const b=$('#noveltyResendCode');b.disabled=true;
-   try{await api.request('/api/auth/forgot-password',{method:'POST',body:JSON.stringify({email})});authStatus.textContent='تم طلب رمز جديد. تحقق من بريدك خلال 10 دقائق.';}
-   catch(err){authStatus.textContent='تعذر إعادة إرسال الرمز: '+err.message;}
-   finally{b.disabled=false;}
-  };
-  $('#noveltyAdminReset').onsubmit=async e=>{
-   e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('[type=submit]');b.disabled=true;
-   if(f.get('password')!==f.get('confirmPassword')){authStatus.textContent='كلمتا المرور غير متطابقتين.';b.disabled=false;return;}
-   try{const result=await api.request('/api/auth/reset-password',{method:'POST',body:JSON.stringify({email:f.get('email'),code:String(f.get('code')||'').trim(),password:f.get('password'),confirmPassword:f.get('confirmPassword')})});e.target.reset();showAuthView('noveltyAdminLogin');authStatus.textContent=result.notificationSent?'تم تغيير كلمة المرور بنجاح، وأرسلنا رسالة تأكيد إلى بريدك الرسمي. سجّل الدخول بالكلمة الجديدة.':'تم تغيير كلمة المرور، لكن تعذر إرسال رسالة التأكيد. تحقق من إعداد Gmail.';}
-   catch(err){authStatus.textContent='تعذر تحديث كلمة المرور: '+err.message;}
-   finally{b.disabled=false;}
-  };
-  $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);auth.hidden=false;showAuthView('noveltyAdminLogin');authStatus.textContent='تم تسجيل الخروج.';};
-  if(tokenExists()){auth.hidden=true;$('#noveltyAdminLogout').hidden=false;}
-  else api.request('/api/health').then(data=>{if(Number(data.adminCount)===0){showAuthView('noveltyAdminBootstrap');authStatus.textContent='لا يوجد حساب مشرف بعد. أنشئ الحساب الرسمي الأول عبر رمز يصل إلى بريدك.';}else showAuthView('noveltyAdminLogin');}).catch(()=>{showAuthView('noveltyAdminBootstrap');authStatus.textContent='تعذر التحقق من حالة حساب المشرف. يمكنك طلب إعداد الحساب الأول؛ وسيمنع الخادم ذلك تلقائياً إذا كان حساب موجود بالفعل.';});
-
+  $('#noveltyAdminLogin').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('[type=submit]');b.disabled=true;try{const d=await api.request('/api/auth/login',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});sessionStorage.setItem(tokenKey,d.token);$('#noveltyAdminStatus').textContent='تم تسجيل الدخول. جارٍ تحميل بيانات الإدارة.';await loadAdmin();}catch(err){$('#noveltyAdminStatus').textContent='تعذر الدخول: '+err.message;}finally{b.disabled=false;}};
+  $('#noveltyAdminBootstrap').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('[type=submit]');b.disabled=true;try{await api.request('/api/auth/bootstrap',{method:'POST',body:JSON.stringify({secret:f.get('secret'),email:f.get('email'),password:f.get('password')})});$('#noveltyAdminStatus').textContent='تم إنشاء حساب المشرف الأول. أغلق الإعداد ثم سجّل الدخول بالبريد وكلمة المرور.';e.target.reset();e.target.closest('details').open=false;}catch(err){$('#noveltyAdminStatus').textContent='تعذر إعداد المشرف الأول: '+err.message;}finally{b.disabled=false;}};
+  $('#noveltyAdminLogout').onclick=()=>{sessionStorage.removeItem(tokenKey);$('#noveltyAdminStatus').textContent='تم تسجيل الخروج.';};
  }
  let editingProductId=null, cancelEditButton=null;
  async function loadAdmin(){
@@ -379,13 +300,13 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   catch(err){toast('تعذر حفظ الإعدادات: '+err.message);}
  };
  const mediaInput=$('#mediaUpload');
- if(mediaInput){mediaInput.disabled=false;mediaInput.accept='image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime';}
+ if(mediaInput){mediaInput.disabled=true;const note=document.createElement('p');note.className='form-note';note.textContent='رفع الصور والفيديوهات المشتركة متوقف مؤقتاً حتى اعتماد مساحة تخزين مجانية موثوقة. لن نعرض نجاحاً وهمياً ولن نخزن ملفات كبيرة داخل المتصفح.';mediaInput.parentElement.append(note);}
  loadPublicProducts();loadPublicMedia();
  api.request('/api/settings').then(data=>{settings={...settings,...data.settings};if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery_fee!==undefined)$('#deliverySetting').value=settings.delivery_fee;}).catch(err=>console.warn('NOVELTY settings:',err.message));
  if(sessionStorage.getItem(tokenKey))loadAdmin();
 
  // Algeria local clock and privacy-preserving shared counters.
- const analyticsApi=API_BASE;
+ const analyticsApi='https://novelty-delices-api.irched2521.workers.dev';
  function updateAlgeriaClock(){
   const locale=lang==='fr'?'fr-DZ':lang==='en'?'en-DZ':'ar-DZ';
   const now=new Date();
@@ -411,7 +332,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
     .then(r=>{if(r.ok)sessionStorage.setItem('noveltyVisitRecorded','1');refreshAnalytics();}).catch(()=>{});
   }catch(_){}
  }
- updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);if(!PREVIEW_HOST){refreshAnalytics();recordVisit();}
+ updateAlgeriaClock();setInterval(updateAlgeriaClock,1000);refreshAnalytics();recordVisit();
 
 })();
 

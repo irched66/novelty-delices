@@ -681,3 +681,44 @@ footer p,footer a,footer button{color:#e8d9cf!important}
 @media(max-width:850px){
   .site-header nav{background:#fffdf9!important;color:#55474c!important;border-color:#e9dfd3!important}
 }
+
+
+/* NOVELTY DÉLICES — readable black text in every form field */
+input, select, textarea,
+.contact-form input, .contact-form select, .contact-form textarea,
+.review-form input, .review-form select, .review-form textarea,
+.planner-card input, .planner-card select, .planner-card textarea,
+.planner-fields input, .planner-fields select,
+.admin-panel input, .admin-panel select, .admin-panel textarea,
+.drawer input, .drawer select, .drawer textarea {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  caret-color: #111111 !important;
+  background-color: #ffffff !important;
+}
+input::placeholder, textarea::placeholder,
+.contact-form input::placeholder, .contact-form textarea::placeholder,
+.review-form input::placeholder, .review-form textarea::placeholder,
+.planner-card input::placeholder, .planner-card textarea::placeholder,
+.admin-panel input::placeholder, .admin-panel textarea::placeholder {
+  color: #555555 !important;
+  -webkit-text-fill-color: #555555 !important;
+  opacity: 1 !important;
+}
+select option {
+  color: #111111 !important;
+  background: #ffffff !important;
+}
+.contact-form label, .review-form label,
+.planner-fields label, .planner-card label,
+.admin-panel label, .drawer label {
+  color: #242020 !important;
+}
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: #111111 !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+}

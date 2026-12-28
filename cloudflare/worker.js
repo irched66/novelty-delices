@@ -744,7 +744,7 @@ async function route(request, env, origin) {
     await env.DB.prepare("INSERT INTO media(id,file_key,media_type,album_name,caption) VALUES(?,?,?,?,?)").bind(mediaId,key,type,albumName,caption||null).run();
     return response({ok:true,id:mediaId},201,origin);
   }
-  const mediaMatch=path.match(/^\/api\/admin\/media\/([\\w-]+)$/);
+  const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
   if (mediaMatch && request.method === "DELETE")
     return fail("Media deletion is disabled to protect stored files. No media or database record was changed.",405,origin);
   return fail("Not found",404,origin);

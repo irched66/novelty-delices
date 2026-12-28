@@ -620,6 +620,79 @@ async function route(request, env, origin) {
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
 
+  // Public advertising and moderated visitor preparation submissions.
+  if (path === "/api/ads" && request.method === "GET") {
+    const now=Math.floor(Date.now()/1000);
+    const rows=await env.DB.prepare("SELECT id,title_ar,title_fr,title_en,body_ar,body_fr,body_en,image_url,link_url FROM ads WHERE active=1 AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>=?) ORDER BY created_at DESC LIMIT 20").bind(now,now).all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/submissions" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,customer_name,title,description,image_url,created_at FROM visitor_submissions WHERE status='approved' ORDER BY reviewed_at DESC,created_at DESC LIMIT 50").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/submissions" && request.method === "POST") {
+    let form;try{form=await request.formData();}catch{return fail("Expected multipart submission",400,origin);}
+    const name=clean(form.get("customer_name"),160),phone=clean(form.get("phone"),40);
+    const title=clean(form.get("title"),180),description=clean(form.get("description"),2000);
+    const file=form.get("image");
+    if(!name||!phone||!title||!description||!file||typeof file==="string"||typeof file.stream!=="function"||!file.size)
+      return fail("Name, phone, title, description and one photo are required",400,origin);
+    const imageTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
+    if(!imageTypes[file.type])return fail("Only JPG, PNG, WEBP or GIF photos are accepted",415,origin);
+    if(file.size>10*1024*1024)return fail("Submission photo limit is 10 MB",413,origin);
+    const ip=request.headers.get("cf-connecting-ip")||"unknown",ipHash=b64url(await sha256("submission:"+ip));
+    const now=Math.floor(Date.now()/1000);
+    const rate=await env.DB.prepare("SELECT window_started_at,attempts FROM visitor_submission_limits WHERE ip_hash=?").bind(ipHash).first();
+    if(rate&&now-rate.window_started_at<3600&&rate.attempts>=3)return fail("Submission limit reached. Try again later.",429,origin);
+    if(!rate||now-rate.window_started_at>=3600)
+      await env.DB.prepare("INSERT INTO visitor_submission_limits(ip_hash,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET window_started_at=excluded.window_started_at,attempts=1").bind(ipHash,now).run();
+    else await env.DB.prepare("UPDATE visitor_submission_limits SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
+    const uploaded=await uploadToImageKit(file,env),submissionId=id();
+    await env.DB.prepare("INSERT INTO visitor_submissions(id,customer_name,phone,title,description,image_url,image_file_id,status) VALUES(?,?,?,?,?,?,?,'pending')")
+      .bind(submissionId,name,phone,title,description,uploaded.url,uploaded.fileId).run();
+    return response({ok:true,id:submissionId,status:"pending"},201,origin);
+  }
+  if (path === "/api/admin/submissions" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM visitor_submissions ORDER BY created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  const submissionMatch=path.match(/^\\/api\\/admin\\/submissions\\/([\\w-]+)$/);
+  if(submissionMatch&&request.method==="PATCH"){
+    const x=await body(request),status=clean(x?.status,20);
+    if(!["pending","approved","rejected"].includes(status))return fail("Invalid submission status",400,origin);
+    const result=await env.DB.prepare("UPDATE visitor_submissions SET status=?,reviewed_at=CASE WHEN ?='pending' THEN NULL ELSE CURRENT_TIMESTAMP END WHERE id=?")
+      .bind(status,status,submissionMatch[1]).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
+  }
+  if (path === "/api/admin/ads" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM ads ORDER BY created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/ads" && request.method === "POST") {
+    const x=await body(request);if(!x)return fail("Invalid ad campaign",400,origin);
+    const title=clean(x.title_ar,180);if(!title)return fail("Arabic ad title is required",400,origin);
+    const imageUrl=clean(x.image_url,2000),linkUrl=clean(x.link_url,2000);
+    for(const value of [imageUrl,linkUrl])if(value){let u;try{u=new URL(value);}catch{return fail("Invalid ad URL",400,origin);}if(!["http:","https:"].includes(u.protocol))return fail("Ad URLs must use HTTP or HTTPS",400,origin);}
+    const starts=x.starts_at===""||x.starts_at==null?null:Number(x.starts_at),ends=x.ends_at===""||x.ends_at==null?null:Number(x.ends_at);
+    if((starts!==null&&!Number.isSafeInteger(starts))||(ends!==null&&!Number.isSafeInteger(ends))||(starts!==null&&ends!==null&&ends<=starts))return fail("Invalid ad schedule",400,origin);
+    const adId=id();
+    await env.DB.prepare("INSERT INTO ads(id,title_ar,title_fr,title_en,body_ar,body_fr,body_en,image_url,link_url,starts_at,ends_at,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(adId,title,clean(x.title_fr,180),clean(x.title_en,180),clean(x.body_ar,1000),clean(x.body_fr,1000),clean(x.body_en,1000),imageUrl||null,linkUrl||null,starts,ends,x.active===false?0:1).run();
+    return response({ok:true,id:adId},201,origin);
+  }
+  const adMatch=path.match(/^\\/api\\/admin\\/ads\\/([\\w-]+)$/);
+  if(adMatch&&(request.method==="PUT"||request.method==="PATCH")){
+    const x=await body(request);if(!x)return fail("Invalid ad campaign",400,origin);
+    const title=clean(x.title_ar,180);if(!title)return fail("Arabic ad title is required",400,origin);
+    const imageUrl=clean(x.image_url,2000),linkUrl=clean(x.link_url,2000);
+    for(const value of [imageUrl,linkUrl])if(value){let u;try{u=new URL(value);}catch{return fail("Invalid ad URL",400,origin);}if(!["http:","https:"].includes(u.protocol))return fail("Ad URLs must use HTTP or HTTPS",400,origin);}
+    const starts=x.starts_at===""||x.starts_at==null?null:Number(x.starts_at),ends=x.ends_at===""||x.ends_at==null?null:Number(x.ends_at);
+    if((starts!==null&&!Number.isSafeInteger(starts))||(ends!==null&&!Number.isSafeInteger(ends))||(starts!==null&&ends!==null&&ends<=starts))return fail("Invalid ad schedule",400,origin);
+    const result=await env.DB.prepare("UPDATE ads SET title_ar=?,title_fr=?,title_en=?,body_ar=?,body_fr=?,body_en=?,image_url=?,link_url=?,starts_at=?,ends_at=?,active=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .bind(title,clean(x.title_fr,180),clean(x.title_en,180),clean(x.body_ar,1000),clean(x.body_fr,1000),clean(x.body_en,1000),imageUrl||null,linkUrl||null,starts,ends,x.active===false?0:1,adMatch[1]).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
+  }
+
   if (path === "/api/media" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT id,file_key,media_type,album_name,caption,created_at FROM media ORDER BY created_at DESC LIMIT 100").all();
     return response({items:rows.results.map(x=>({id:x.id,url:mediaUrl(url.origin,x.file_key),type:x.media_type,album_name:x.album_name||"عام",caption:x.caption||"",created_at:x.created_at}))},200,origin);

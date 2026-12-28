@@ -58,3 +58,8 @@ assert 'ALTER TABLE media ADD COLUMN caption TEXT' in (root / "migrations/0004_a
 assert 'اسم الألبوم' in admin and 'وصف الصورة أو الفيديو' in admin
 assert 'ألبوم: ' in admin
 assert 'WEBM' not in worker, "The error message must not advertise unsupported WEBM uploads"
+
+# Public gallery receives and safely renders album metadata.
+assert 'SELECT id,file_key,media_type,album_name,caption,created_at FROM media' in worker
+assert "album_name:x.album_name||'عام'" in (root.parent / "app.js").read_text(encoding="utf-8")
+assert "caption.textContent=m.caption" in (root.parent / "app.js").read_text(encoding="utf-8")

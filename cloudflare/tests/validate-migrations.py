@@ -112,6 +112,13 @@ admin_columns = {row[1] for row in DB.execute("PRAGMA table_info(admins)")}
 assert {"password_hash", "salt", "iterations", "session_version"}.issubset(admin_columns)
 assert DB.execute("SELECT COUNT(*) FROM auth_recovery_codes").fetchone()[0] == 0
 assert DB.execute("SELECT COUNT(*) FROM auth_recovery_limits").fetchone()[0] == 0
+# New moderation and saved-category structures are additive; existing media stays approved.
+assert "status" in {row[1] for row in DB.execute("PRAGMA table_info(media)")}
+assert DB.execute("SELECT COUNT(*) FROM media WHERE status='approved'").fetchone()[0] == 0
+assert DB.execute("SELECT COUNT(*) FROM product_categories WHERE active=1").fetchone()[0] == 5
+assert DB.execute("SELECT category_key FROM product_categories WHERE category_key='traditional'").fetchone()[0] == "traditional"
+assert DB.execute("SELECT COUNT(*) FROM suggestions").fetchone()[0] == 0
+
 assert DB.execute(
     "SELECT sql FROM sqlite_master WHERE type='table' AND name='auth_recovery_codes'"
 ).fetchone()[0].find("code_hash") >= 0

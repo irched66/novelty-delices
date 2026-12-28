@@ -459,6 +459,7 @@ if(novaLauncher){
  // Use Pointer Events for mouse, pen and Android touch. Pointer capture keeps
  // move/up events attached to the launcher even when the finger leaves its bounds.
  novaLauncher.addEventListener('pointerdown',event=>{
+  if(event.pointerType==='touch')return;
   if(!novaPanel.hidden||event.isPrimary===false)return;
   if(event.pointerType==='mouse'&&event.button!==0)return;
   beginNovaDrag(event.clientX,event.clientY,event.pointerId,'pointer');
@@ -475,6 +476,28 @@ if(novaLauncher){
  novaLauncher.addEventListener('pointerup',finishNovaPointer);
  novaLauncher.addEventListener('pointercancel',finishNovaPointer);
  novaLauncher.addEventListener('lostpointercapture',finishNovaPointer);
+ // Android fallback: native Touch Events are used for finger dragging.
+ // Do not cancel a simple tap; cancel scrolling only after an actual drag starts.
+ novaLauncher.addEventListener('touchstart',event=>{
+  if(!novaPanel.hidden||event.touches.length!==1)return;
+  const touch=event.changedTouches[0];
+  beginNovaDrag(touch.clientX,touch.clientY,touch.identifier,'touch');
+ },{passive:true});
+ novaLauncher.addEventListener('touchmove',event=>{
+  if(!novaDrag||novaDrag.source!=='touch')return;
+  const touch=[...event.changedTouches].find(t=>t.identifier===novaDrag.id);
+  if(!touch)return;
+  const distance=Math.hypot(touch.clientX-novaDrag.x,touch.clientY-novaDrag.y);
+  if(distance>=6&&event.cancelable)event.preventDefault();
+  moveNovaDrag(touch.clientX,touch.clientY);
+ },{passive:false});
+ const finishNovaTouch=event=>{
+  if(!novaDrag||novaDrag.source!=='touch')return;
+  const touch=[...event.changedTouches].find(t=>t.identifier===novaDrag.id);
+  if(touch)endNovaDrag();
+ };
+ novaLauncher.addEventListener('touchend',finishNovaTouch,{passive:true});
+ novaLauncher.addEventListener('touchcancel',finishNovaTouch,{passive:true});
  novaLauncher.onclick=()=>{
   if(novaSuppressClick)return;
   novaLauncher.classList.remove('nova-tapped');void novaLauncher.offsetWidth;novaLauncher.classList.add('nova-tapped');

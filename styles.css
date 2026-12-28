@@ -384,3 +384,15 @@ footer .footer-brand span,footer p{color:#aebdcc}
   html{scroll-behavior:auto}
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Accessibility fix: keep text readable on the light review form in the dark 2027 theme. */
+.reviews-section .review-form label{color:#263d52!important}
+.reviews-section .review-form input,.reviews-section .review-form select,.reviews-section .review-form textarea{background:#fff!important;color:#203246!important;border-color:#c7b88f!important;caret-color:#203246}
+.reviews-section .review-form input::placeholder,.reviews-section .review-form textarea::placeholder{color:#657585!important;opacity:1}
+.reviews-section .review-form input:focus,.reviews-section .review-form select:focus,.reviews-section .review-form textarea:focus{outline:2px solid #b98d49;outline-offset:1px}
+/* Always-visible authenticated admin entry. */
+.admin-login-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;border:1px solid #e8c77d;border-radius:999px;background:linear-gradient(120deg,#e8c77d,#b98d49);color:#10233a!important;font-size:11px;font-weight:800;text-decoration:none;white-space:nowrap}
+.admin-login-link:focus-visible{outline:3px solid #8dd9ed;outline-offset:3px}
+.footer-admin-link{margin-inline-start:4px}
+@media(max-width:560px){.head-actions{gap:6px}.admin-login-link{min-height:32px;padding:6px 8px;font-size:10px}}

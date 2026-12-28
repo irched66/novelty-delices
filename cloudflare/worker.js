@@ -544,8 +544,9 @@ async function route(request, env, origin) {
 
   if (path === "/api/orders" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
-    const name=clean(x.customer_name,160), phone=clean(x.phone,40), parsedItems=Array.isArray(x.items)?x.items.slice(0,99):[];
+    const name=clean(x.customer_name,160), phone=clean(x.phone,40), postalCode=clean(x.postal_code,12), parsedItems=Array.isArray(x.items)?x.items.slice(0,99):[];
     if (!name || !phone || !parsedItems.length) return fail("Name, phone and order items are required",400,origin);
+    if (!/^\\d{5}$/.test(postalCode)) return fail("A valid 5-digit postal code is required",400,origin);
     const orderId=id(), itemStatements=[], normalizedItems=[];
     let calculatedTotal=0;
     for (const item of parsedItems) {
@@ -578,7 +579,7 @@ async function route(request, env, origin) {
     }
     await env.DB.batch([
       env.DB.prepare("INSERT INTO orders(id,customer_name,phone,address,wilaya,commune,items_json,total,status,district,postal_code) VALUES(?,?,?,?,?,?,?,?, 'pending',?,?)")
-        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),JSON.stringify(normalizedItems),calculatedTotal,clean(x.district,120),clean(x.postal_code,12)),
+        .bind(orderId,name,phone,clean(x.address,1000),clean(x.wilaya,100),clean(x.commune,120),JSON.stringify(normalizedItems),calculatedTotal,clean(x.district,120),postalCode),
       ...itemStatements
     ]);
     return response({ok:true,id:orderId,status:"pending",itemCount:itemStatements.length},201,origin);

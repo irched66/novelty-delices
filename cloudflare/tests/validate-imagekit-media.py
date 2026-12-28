@@ -5,6 +5,7 @@ root = Path(__file__).resolve().parents[1]
 worker = (root / "worker.js").read_text(encoding="utf-8")
 admin = (root.parent / "admin.html").read_text(encoding="utf-8")
 config = tomllib.loads((root / "wrangler.toml").read_text(encoding="utf-8"))
+deploy_workflow = (root.parent / ".github/workflows/deploy-worker-only.yml").read_text(encoding="utf-8")
 
 assert not config.get("r2_buckets"), "NOVELTY DÉLICES must not require a paid/absent R2 bucket"
 endpoint = config.get("vars", {}).get("IMAGEKIT_URL_ENDPOINT", "")
@@ -14,14 +15,12 @@ assert endpoint == "https://ik.imagekit.io/noveltydelices", (
 assert "env.IMAGEKIT_PRIVATE_KEY" in worker, "ImageKit private key must be read only from Worker secrets"
 assert "https://upload.imagekit.io/api/v1/files/upload" in worker, "New uploads must use ImageKit's upload API"
 assert 'form.append("folder","/novelty-delices/media")' in worker, "Uploads must be isolated in the NOVELTY DÉLICES folder"
-assert "https://api.imagekit.io/v1/files/" in worker, "Deletion must target a specific ImageKit file ID"
 assert 'storageRef="ikfile:"+uploaded.fileId+"|"+uploaded.url' in worker, (
     "ImageKit file IDs and URLs must be persisted without changing the D1 schema"
 )
 assert 'value.startsWith("ikfile:")' in worker, "ImageKit storage references must resolve to CDN URLs"
 assert 'value.startsWith("https://")' in worker, "Existing external HTTPS media URLs must remain supported"
 assert "env.MEDIA_BUCKET.put" not in worker, "New uploads must not write to R2"
-assert "env.MEDIA_BUCKET.delete(item.file_key)" in worker, "Legacy R2 references must only be deleted if their binding is present"
 
 # Enforce the one-minute limit on the API, not only in the browser.
 assert "async function validateIsoBmffVideoDuration(file)" in worker
@@ -35,6 +34,12 @@ assert "video/webm" not in admin
 assert 'Media deletion is disabled to protect stored files.' in worker
 assert 'DELETE FROM media WHERE id=?' not in worker
 assert 'data-media=' not in admin
+assert "async function deleteFromImageKit" not in worker
+
+# Production deployment must never run automatically after a push to main.
+assert "push:" not in deploy_workflow
+assert "workflow_dispatch:" in deploy_workflow
+assert "inputs.confirm_production == 'yes'" in deploy_workflow
 
 # Administrator video uploads must reject files longer than one minute before network upload.
 assert "async function validateVideoDuration(file)" in admin

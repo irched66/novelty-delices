@@ -21,18 +21,15 @@ Audit target: `fix/media-video-duration-limit`
 
 ## Verified in CI
 
-The latest pre-album workflow run passed the Worker/storefront syntax checks, local SQLite migration smoke test, admin-reset data-preservation checks, preview isolation, ImageKit wiring checks and server-side video-duration tests. The album changes triggered a new run; consult the Actions page for its final conclusion before treating that run as complete.
+The latest completed validation run passed Worker/storefront syntax checks, additive D1 migration smoke tests (including migration 0005), admin-reset data-preservation checks, preview isolation, ImageKit wiring checks, ad/submission regression checks and server-side video-duration tests.
 
 These tests are local/automated checks. They do not prove that Cloudflare secrets, the live D1 schema, the ImageKit account, the mailer webhook or live checkout work.
 
-## Gaps found during the current review
+## Remaining verification
 
-- The admin panel has no complete advertising/campaign manager.
-- Visitors cannot yet submit preparation proposals with photo/video attachments for moderator approval.
-- Album metadata is stored and grouped in the admin panel, but public gallery album browsing needs a complete visitor-facing presentation.
-- Live upload, mail delivery, D1 migration and full checkout have not been verified against staging services.
-- Old R2-key media records require the legacy `MEDIA_BUCKET` binding for delivery; new uploads use ImageKit.
-- The deployment/readme documentation had stale instructions and has been corrected to match the current Worker configuration and security behavior.
+- Live ImageKit upload/playback, email delivery, applying migrations 0004/0005 to a staging D1 copy, and full checkout still require owner-side staging credentials and tests.
+- Existing legacy R2-key media records require the legacy `MEDIA_BUCKET` binding for delivery; newly uploaded media uses ImageKit.
+- Public gallery album navigation remains a separate presentation enhancement; admin upload and album grouping are implemented.
 
 ## Data protection
 

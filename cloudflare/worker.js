@@ -645,14 +645,15 @@ async function route(request, env, origin) {
     if (!file || typeof file==="string" || typeof file.stream!=="function" || !file.size) return fail("Choose a file first",400,origin);
     const imageTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}, videoTypes={"video/mp4":"mp4","video/quicktime":"mov"};
     const isImage=!!imageTypes[file.type], isVideo=!!videoTypes[file.type];
-    if (!isImage&&!isVideo) return fail("Supported formats: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV",415,origin);
+    if (!isImage&&!isVideo) return fail("Supported formats: JPG, PNG, WEBP, GIF, MP4, MOV",415,origin);
     if (file.size>(isImage?10:50)*1024*1024) return fail(isImage?"Image limit is 10 MB":"Video limit is 50 MB",413,origin);
     if (path.endsWith("/media/upload") && mediaType!==(isImage?"image":"video")) return fail("Media type does not match the uploaded file",400,origin);
     if (isVideo) await validateIsoBmffVideoDuration(file);
+    const albumName=clean(form.get("album_name"),100)||"عام", caption=clean(form.get("caption"),240);
     const uploaded=await uploadToImageKit(file,env);
     if(path.endsWith("/media/upload")){
       const mediaId=id(), storageRef="ikfile:"+uploaded.fileId+"|"+uploaded.url;
-      await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,storageRef,mediaType).run();
+      await env.DB.prepare("INSERT INTO media(id,file_key,media_type,album_name,caption) VALUES(?,?,?,?,?)").bind(mediaId,storageRef,mediaType,albumName,caption||null).run();
       return response({ok:true,id:mediaId,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,media_type:mediaType,size:file.size},201,origin);
     }
     return response({ok:true,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,size:file.size,content_type:file.type},201,origin);
@@ -666,8 +667,8 @@ async function route(request, env, origin) {
     const key=clean(x.file_key,2000), type=clean(x.media_type,30);
     let parsedUrl; try { parsedUrl=new URL(key); } catch { return fail("A valid public media URL is required",400,origin); }
     if (!["http:","https:"].includes(parsedUrl.protocol)||!["image","video"].includes(type)) return fail("A public HTTP(S) URL and media_type image/video are required",400,origin);
-    const mediaId=id();
-    await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,type).run();
+    const mediaId=id(), albumName=clean(x.album_name,100)||"عام", caption=clean(x.caption,240);
+    await env.DB.prepare("INSERT INTO media(id,file_key,media_type,album_name,caption) VALUES(?,?,?,?,?)").bind(mediaId,key,type,albumName,caption||null).run();
     return response({ok:true,id:mediaId},201,origin);
   }
   const mediaMatch=path.match(/^\/api\/admin\/media\/([\\w-]+)$/);

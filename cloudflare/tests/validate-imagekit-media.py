@@ -67,3 +67,6 @@ assert "detail.textContent=m.caption" in (root.parent / "app.js").read_text(enco
 assert 'url:mediaUrl(url.origin,x.file_key)' in worker
 assert 'file_key:mediaUrl' not in worker
 assert 'url:x.url||x.file_key' in (root.parent / "app.js").read_text(encoding="utf-8")
+
+# Legacy products with only products.price still appear with a piece price in admin.
+assert 'piece:prices.piece??p.price??null' in worker

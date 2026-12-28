@@ -65,7 +65,7 @@ assert "album_name:x.album_name||'عام'" in (root.parent / "app.js").read_text
 assert "detail.textContent=m.caption" in (root.parent / "app.js").read_text(encoding="utf-8")
 
 assert 'url:mediaUrl(url.origin,x.file_key)' in worker
-assert 'file_key:mediaUrl' not in worker
+assert 'items:rows.results.map(x=>({id:x.id,url:mediaUrl(url.origin,x.file_key)' in worker
 assert 'url:x.url||x.file_key' in (root.parent / "app.js").read_text(encoding="utf-8")
 
 # Legacy products with only products.price still appear with a piece price in admin.

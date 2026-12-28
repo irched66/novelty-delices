@@ -135,7 +135,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const api={
   async request(path,options={}){
    const method=String(options.method||'GET').toUpperCase();
-   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
+   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories','/api/suggestions'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
    const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
    const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
@@ -149,10 +149,34 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  };
  api.upload=async(path,file,mediaType)=>{const form=new FormData();form.append('file',file);if(mediaType)form.append('media_type',mediaType);return api.request(path,{method:'POST',body:form});};
  window.NOVELTY_API=api;
- if(PREVIEW_HOST){$('#adminOpen')?.setAttribute('hidden','');document.querySelectorAll('form').forEach(form=>{const id=form.id;if(id==='orderForm'||id==='publicReviewForm')form.addEventListener('submit',event=>{event.preventDefault();toast('هذه معاينة للقراءة فقط.');},true);});}
+ if(PREVIEW_HOST){$('#adminOpen')?.setAttribute('hidden','');document.querySelectorAll('form').forEach(form=>{const id=form.id;if(id==='orderForm'||id==='publicReviewForm'||id==='publicSuggestionForm')form.addEventListener('submit',event=>{event.preventDefault();toast('هذه معاينة للقراءة فقط.');},true);});}
  const fromRow=p=>({id:p.id,title:(lang==='fr'?(p.name_fr||p.name_ar):lang==='en'?(p.name_en||p.name_ar):p.name_ar)||'NOVELTY',name_ar:p.name_ar,name_fr:p.name_fr,name_en:p.name_en,category:p.category||'traditional',description:p.description||'',piece:p.piece??p.price??'',kg:p.kg??'',half:p.half_wholesale??'',wholesale:p.wholesale??'',image:p.image_url||''});
  async function loadPublicProducts(){
   try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){products=[];renderProducts();console.warn('NOVELTY API products:',err.message);}
+ }
+ async function loadPublicCategories(){
+  try{
+   const data=await api.request('/api/categories');
+   const host=$('#filters');if(!host||!Array.isArray(data.items))return;
+   const all=document.createElement('button');all.type='button';all.className='filter active';all.dataset.category='all';all.textContent=translations[lang]?.all||'الكل';host.replaceChildren(all);
+   data.items.forEach(item=>{
+    const button=document.createElement('button');button.type='button';button.className='filter';button.dataset.category=item.category_key;
+    button.textContent=(lang==='fr'?item.name_fr:lang==='en'?item.name_en:item.name_ar)||item.name_ar||item.category_key;host.append(button);
+   });
+  }catch(error){console.warn('NOVELTY categories:',error.message);}
+ }
+ async function loadApprovedSuggestions(){
+  try{
+   const data=await api.request('/api/suggestions');
+   const host=$('#approvedSuggestionList');if(!host)return;
+   host.replaceChildren();
+   (data.items||[]).forEach(item=>{
+    const card=document.createElement('article');card.className='approved-suggestion-card';
+    const title=document.createElement('strong');title.textContent=String(item.name||'زائر NOVELTY');
+    const message=document.createElement('p');message.textContent=String(item.message||'');
+    card.append(title,message);host.append(card);
+   });
+  }catch(error){console.warn('NOVELTY approved suggestions:',error.message);}
  }
  async function loadPublicMedia(){
   try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
@@ -306,7 +330,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  };
  const mediaInput=$('#mediaUpload');
  if(mediaInput){mediaInput.disabled=true;const note=document.createElement('p');note.className='form-note';note.textContent='رفع الصور والفيديوهات المشتركة متوقف مؤقتاً حتى اعتماد مساحة تخزين مجانية موثوقة. لن نعرض نجاحاً وهمياً ولن نخزن ملفات كبيرة داخل المتصفح.';mediaInput.parentElement.append(note);}
- loadPublicProducts();loadPublicMedia();
+ loadPublicProducts();loadPublicCategories();loadPublicMedia();loadApprovedSuggestions();
  api.request('/api/settings').then(data=>{settings={...settings,...data.settings};if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery_fee!==undefined)$('#deliverySetting').value=settings.delivery_fee;}).catch(err=>console.warn('NOVELTY settings:',err.message));
  if(sessionStorage.getItem(tokenKey))loadAdmin();
 
@@ -407,6 +431,7 @@ if(novaLauncher){
  let novaDrag=null,novaDragged=false,novaSuppressClick=false;
  novaLauncher.addEventListener('pointerdown',event=>{
   if(!novaPanel.hidden||event.isPrimary===false)return;
+  if(event.pointerType==='touch')event.preventDefault();
   const rect=novaWidget.getBoundingClientRect();
   novaDrag={id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
   novaDragged=false;
@@ -426,7 +451,7 @@ if(novaLauncher){
  });
  const finishNovaDrag=event=>{
   if(!novaDrag||event.pointerId!==novaDrag.id)return;
-  if(novaDragged){novaSuppressClick=true;setTimeout(()=>{novaSuppressClick=false},0);}
+  if(novaDragged){novaSuppressClick=true;setTimeout(()=>{novaSuppressClick=false},450);}
   novaDrag=null;
  };
  novaLauncher.addEventListener('pointerup',finishNovaDrag);
@@ -501,4 +526,28 @@ if(novaLauncher){
  });
  document.querySelector('#language')?.addEventListener('change',()=>{translate();load()});
  translate();load();
+})();
+
+
+/* PUBLIC SUGGESTIONS — every submission is stored as pending until admin approval. */
+(()=>{
+ const form=document.querySelector('#publicSuggestionForm');
+ const status=document.querySelector('#suggestionFormStatus');
+ if(!form||!status)return;
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const submit=form.querySelector('[type="submit"]');
+  if(submit?.disabled)return;
+  const data=new FormData(form);
+  const payload={name:String(data.get('name')||'').trim(),email:String(data.get('email')||'').trim(),type:String(data.get('type')||'suggestion'),message:String(data.get('message')||'').trim()};
+  if(submit){submit.disabled=true;submit.textContent='جارٍ الإرسال…';}
+  try{
+   const api=window.NOVELTY_API;if(!api?.request)throw new Error('الخدمة غير متاحة');
+   const result=await api.request('/api/suggestions',{method:'POST',body:JSON.stringify(payload)});
+   if(!result?.ok||result.status!=='pending')throw new Error('لم يؤكد الخادم استلام الاقتراح');
+   form.reset();status.textContent='شكراً لكم! حُفظ اقتراحكم وهو قيد مراجعة المشرف، ولن يظهر للزوار قبل الموافقة.';
+   status.classList.remove('error');
+  }catch(error){status.textContent='تعذر إرسال الاقتراح: '+error.message;status.classList.add('error');}
+  finally{if(submit){submit.disabled=false;submit.textContent='إرسال للمراجعة';}}
+ });
 })();

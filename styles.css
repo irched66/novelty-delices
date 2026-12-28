@@ -384,3 +384,24 @@ footer .footer-brand span,footer p{color:#aebdcc}
   html{scroll-behavior:auto}
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Public advertising and customer-submitted preparations */
+.ad-showcase,.community-section{max-width:1180px;margin:48px auto;padding:28px 20px}
+.ad-showcase[hidden]{display:none!important}
+.ad-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.ad-card,.community-card{overflow:hidden;border:1px solid rgba(185,151,92,.35);border-radius:18px;background:var(--card,#fff);box-shadow:0 12px 34px rgba(20,34,48,.08)}
+.ad-card img,.community-card img{display:block;width:100%;max-height:260px;object-fit:cover}
+.ad-card-copy{padding:18px}
+.ad-card h3,.community-card h3{margin:0 0 10px;color:var(--ink,#18334b)}
+.ad-card p,.community-card p{line-height:1.8;color:var(--muted,#657585)}
+.ad-card a{display:inline-block;margin-top:8px;color:#9b7137;font-weight:700;text-decoration:underline}
+.community-layout{display:grid;grid-template-columns:minmax(280px,1fr) minmax(260px,1fr);gap:22px;align-items:start}
+.community-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:20px;border:1px solid rgba(185,151,92,.35);border-radius:18px;background:rgba(255,255,255,.92)}
+.community-form label{display:block;color:#24384a;font-weight:700;font-size:13px}
+.community-form label input,.community-form label textarea{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #cbd5df;border-radius:9px;background:#fff;color:#203246;font:14px Tahoma,Arial,sans-serif}
+.community-form .wide{grid-column:1/-1}
+.community-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.community-card{padding-bottom:12px}
+.community-card h3,.community-card p{margin:10px 14px}
+.community-card img{height:190px}
+@media(max-width:720px){.community-layout{grid-template-columns:1fr}.ad-showcase,.community-section{padding:24px 14px;margin:30px auto}.community-form{grid-template-columns:1fr}.community-form .wide{grid-column:auto}}

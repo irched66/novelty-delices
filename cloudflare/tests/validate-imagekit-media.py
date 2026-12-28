@@ -60,7 +60,7 @@ assert 'ألبوم: ' in admin
 assert 'WEBM' not in worker, "The error message must not advertise unsupported WEBM uploads"
 
 # Public gallery receives and safely renders album metadata.
-assert 'SELECT id,file_key,media_type,album_name,caption,created_at FROM media' in worker
+assert 'SELECT id,file_key,media_type"+albumColumns+",created_at FROM media' in worker, "Media reads must tolerate databases before the additive album migration"
 assert "album_name:x.album_name||'عام'" in (root.parent / "app.js").read_text(encoding="utf-8")
 assert "detail.textContent=m.caption" in (root.parent / "app.js").read_text(encoding="utf-8")
 
@@ -69,4 +69,4 @@ assert 'items:rows.results.map(x=>({id:x.id,url:mediaUrl(url.origin,x.file_key)'
 assert 'url:x.url||x.file_key' in (root.parent / "app.js").read_text(encoding="utf-8")
 
 # Legacy products with only products.price still appear with a piece price in admin.
-assert 'piece:prices.piece??p.price??null' in worker
+assert "piece:tiers.piece??p.price??null" in worker, "Legacy and normalized price tiers must both fall back to the base piece price"

@@ -411,3 +411,26 @@ footer .footer-brand span,footer p{color:#aebdcc}
 @keyframes cirtaWave{from{transform:scaleY(.45);opacity:.55}to{transform:scaleY(1);opacity:1}}
 @media(max-width:620px){.radio-card{grid-template-columns:auto 1fr;gap:16px;padding:20px}.radio-mark{width:58px;height:58px;font-size:30px}.radio-frequency{grid-column:1/-1;justify-content:center;height:36px}.radio-frequency span{height:16px}.radio-frequency span:nth-child(2n){height:26px}.radio-frequency span:nth-child(4n){height:34px}}
 @media(prefers-reduced-motion:reduce){.radio-frequency span{animation:none}}
+
+
+/* Constantine landmark hero background — Sidi M'Cid Bridge.
+   Photo: Bernard Gagnon, Wikimedia Commons, CC BY 4.0.
+   https://commons.wikimedia.org/wiki/File:Pont_de_Sidi_M'Cid_02.jpg */
+.hero{
+  background:
+    linear-gradient(110deg,rgba(35,10,20,.88) 0%,rgba(48,16,28,.72) 48%,rgba(29,13,22,.42) 100%),
+    url("https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Pont_de_Sidi_M%27Cid_02.jpg/1280px-Pont_de_Sidi_M%27Cid_02.jpg")
+      center 48% / cover no-repeat;
+}
+.hero:before{background:none;opacity:0}
+.hero-copy,.hero-video-wrap{position:relative;z-index:2}
+.hero::after{
+  content:"Photo: Bernard Gagnon · Wikimedia Commons · CC BY 4.0";
+  position:absolute;z-index:2;inset-inline-end:14px;bottom:10px;
+  color:rgba(255,245,225,.78);font:500 9px 'DM Sans',sans-serif;
+  letter-spacing:.02em;text-shadow:0 1px 5px #000;
+}
+@media(max-width:600px){
+  .hero{background-position:56% center;padding-bottom:58px}
+  .hero::after{font-size:8px;bottom:7px;inset-inline-end:10px}
+}

@@ -661,20 +661,9 @@ async function route(request, env, origin) {
     await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,type).run();
     return response({ok:true,id:mediaId},201,origin);
   }
-  const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
-  if (mediaMatch && request.method === "DELETE") {
-    const item=await env.DB.prepare("SELECT file_key FROM media WHERE id=?").bind(mediaMatch[1]).first();
-    if(item?.file_key?.startsWith("ikfile:")){
-      const split=item.file_key.indexOf("|"), fileId=split>7?item.file_key.slice(7,split):"";
-      if(!fileId) return fail("Stored ImageKit reference is invalid; media record was kept",500,origin);
-      await deleteFromImageKit(fileId,env);
-    } else if(item && !item.file_key.startsWith("https://") && !item.file_key.startsWith("http://")){
-      if(!env.MEDIA_BUCKET) return fail("This is a legacy R2 file. Its storage binding is not configured, so the record was kept.",503,origin);
-      await env.MEDIA_BUCKET.delete(item.file_key);
-    }
-    const r=await env.DB.prepare("DELETE FROM media WHERE id=?").bind(mediaMatch[1]).run();
-    return response({ok:true,changes:r.meta.changes},200,origin);
-  }
+  const mediaMatch=path.match(/^\/api\/admin\/media\/([\\w-]+)$/);
+  if (mediaMatch && request.method === "DELETE")
+    return fail("Media deletion is disabled to protect stored files. No media or database record was changed.",405,origin);
   return fail("Not found",404,origin);
 }
 export default {

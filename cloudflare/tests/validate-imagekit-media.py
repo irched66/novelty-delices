@@ -3,6 +3,7 @@ import tomllib
 
 root = Path(__file__).resolve().parents[1]
 worker = (root / "worker.js").read_text(encoding="utf-8")
+admin = (root.parent / "admin.html").read_text(encoding="utf-8")
 config = tomllib.loads((root / "wrangler.toml").read_text(encoding="utf-8"))
 
 assert not config.get("r2_buckets"), "NOVELTY DÉLICES must not require a paid/absent R2 bucket"
@@ -21,5 +22,11 @@ assert 'value.startsWith("ikfile:")' in worker, "ImageKit storage references mus
 assert 'value.startsWith("https://")' in worker, "Existing external HTTPS media URLs must remain supported"
 assert "env.MEDIA_BUCKET.put" not in worker, "New uploads must not write to R2"
 assert "env.MEDIA_BUCKET.delete(item.file_key)" in worker, "Legacy R2 references must only be deleted if their binding is present"
+
+# Administrator video uploads must reject files longer than one minute before network upload.
+assert "async function validateVideoDuration(file)" in admin
+assert "if(duration>60)" in admin
+assert "URL.revokeObjectURL(objectUrl)" in admin
+assert "وبمدة لا تتجاوز 60 ثانية" in admin
 
 print("ImageKit media wiring checks passed.")

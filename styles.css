@@ -470,3 +470,63 @@ footer .footer-brand span,footer p{color:#aebdcc}
 .approved-suggestion-card{padding:16px;border:1px solid #d8c7a5;border-radius:14px;background:#fffdf8;color:#24384a}
 .approved-suggestion-card strong{color:#17324d}
 .approved-suggestion-card p{margin:8px 0 0;line-height:1.8;color:#34495b}
+
+
+/* 2027 mobile readability and touch accessibility */
+html,body{font-size:16px}
+body{line-height:1.8;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.topline{font-size:13px;line-height:1.7}
+.site-header nav{font-size:14px}
+.hero-copy p,.occasion-intro p,.delivery-section p,.contact-section p{font-size:16px;line-height:2}
+.hero-note{font-size:13px;line-height:1.8}
+.section-head p{font-size:15px;line-height:1.9;color:#dce5ee}
+.product-info h3{font-size:22px}
+.product-info p{font-size:14px;line-height:1.8;color:#e0e8f0}
+.price-lines span{font-size:12px;line-height:1.6;color:#fff0cf}
+.empty-state{font-size:15px;line-height:1.9;color:#edf2f7}
+.occasion-list p{font-size:14px;line-height:1.8;color:#e0e8f0}
+.media-editorial p{font-size:15px;line-height:1.9;color:#e0e8f0}
+.business-location-copy p{font-size:15px;line-height:1.9;color:#e0e8f0}
+.business-location-copy small{font-size:13px;color:#d4deea}
+.radio-copy p{font-size:16px;line-height:1.9;color:#e0e8f0}
+.radio-copy small{font-size:13px;line-height:1.8;color:#d4deea}
+.trust-strip{font-size:14px;line-height:1.8}
+.reviews-section .section-head p,.suggestion-section .section-head p{font-size:15px;line-height:1.9;color:#34495b}
+.review-form label,.suggestion-form label{font-size:15px;line-height:1.7;color:#24384a!important}
+.review-form input,.review-form select,.review-form textarea,
+.suggestion-form input,.suggestion-form select,.suggestion-form textarea,
+.contact-form input,.contact-form select,.contact-form textarea,
+.planner-card input,.planner-card select,.planner-card textarea{
+ font-size:16px!important;color:#172b3e!important;background:#fff!important;caret-color:#172b3e
+}
+.review-form input::placeholder,.review-form textarea::placeholder,
+.suggestion-form input::placeholder,.suggestion-form textarea::placeholder,
+.contact-form input::placeholder,.contact-form textarea::placeholder,
+.planner-card input::placeholder,.planner-card textarea::placeholder{
+ color:#526274!important;opacity:1
+}
+.form-note,.planner-note,.location-status{font-size:13px;line-height:1.8}
+.nova-widget{max-width:calc(100vw - 16px);touch-action:pan-x pan-y}
+.nova-launcher{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.nova-launcher img,.nova-launcher span{pointer-events:none}
+.nova-launcher-label{font-size:13px}
+.nova-panel{background:#fffdf8;color:#172b3e}
+.nova-head{background:#641c31;color:#fff}
+.nova-messages{color:#172b3e}
+.nova-message{font-size:15px;line-height:1.85}
+.nova-bot{background:#f3eadf;color:#25202a}
+.nova-user{background:#641c31;color:#fff}
+.nova-quick button{font-size:12px;color:#4b1729;background:#fff;border-color:#b99354;min-height:44px}
+.nova-compose input{font-size:16px;color:#172b3e;background:#fff}
+.nova-disclaimer{font-size:12px;line-height:1.7;color:#4c5663}
+.nova-launcher:focus-visible,.nova-panel button:focus-visible,.nova-panel input:focus-visible{
+ outline:3px solid #d4a84f;outline-offset:3px
+}
+@media(max-width:600px){
+ body{font-size:16px}
+ .hero-copy p,.occasion-intro p,.delivery-section p,.contact-section p{font-size:16px}
+ .section-head p,.product-info p,.occasion-list p,.media-editorial p{font-size:14px}
+ .nova-panel{width:min(360px,calc(100vw - 24px));height:min(520px,calc(100dvh - 90px))}
+ .nova-message{font-size:15px}
+ .nova-disclaimer{font-size:11px}
+}

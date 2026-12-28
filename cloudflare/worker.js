@@ -123,7 +123,7 @@ async function route(request, env, origin) {
   // Branch previews share the production API only for public, read-only content.
   // Authentication, orders, review submissions, analytics and every mutation are denied.
   if (isPreviewOrigin(origin)) {
-    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews"].includes(path);
+    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories"].includes(path);
     const mediaRead = path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD");
     if (!publicRead && !mediaRead) return fail("This deployment is a read-only preview. Administration and writes are disabled.",403,origin);
   }
@@ -415,6 +415,33 @@ async function route(request, env, origin) {
   }
 
   const priceTypes = ["piece","kg","half_wholesale","wholesale"];
+  const categoryKey = value => /^[a-z0-9][a-z0-9_-]{1,39}$/.test(String(value||""));
+  if (path === "/api/categories" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT category_key,name_ar,name_fr,name_en FROM product_categories WHERE active=1 ORDER BY sort_order,created_at").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/categories" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM product_categories ORDER BY sort_order,created_at").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/categories" && request.method === "POST") {
+    const x=await body(request), key=clean(x?.category_key,40).toLowerCase();
+    const name=clean(x?.name_ar,100);
+    if(!x||!categoryKey(key)||!name) return fail("A valid category key and Arabic name are required",400,origin);
+    const categoryId=id();
+    try {
+      await env.DB.prepare("INSERT INTO product_categories(id,category_key,name_ar,name_fr,name_en,active,sort_order) VALUES(?,?,?,?,?,1,100)")
+        .bind(categoryId,key,name,clean(x.name_fr,100),clean(x.name_en,100)).run();
+    } catch(error) { if(String(error?.message||"").includes("UNIQUE")) return fail("This category key already exists",409,origin); throw error; }
+    return response({ok:true,id:categoryId,category_key:key},201,origin);
+  }
+  const categoryMatch=path.match(/^\/api\/admin\/categories\/([\w-]+)$/);
+  if(categoryMatch && request.method==="PATCH") {
+    const x=await body(request);
+    if(typeof x?.active!=="boolean") return fail("Category active state is required",400,origin);
+    const r=await env.DB.prepare("UPDATE product_categories SET active=? WHERE id=?").bind(x.active?1:0,categoryMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes},200,origin);
+  }
   const attachPrices = async rows => {
     if (!rows.length) return rows;
     const ids = rows.map(p=>p.id), marks=ids.map(()=>"?").join(",");
@@ -445,10 +472,12 @@ async function route(request, env, origin) {
     const name=clean(x.name_ar,180), values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
     const imageUrl=clean(x.image_url,2000);
     let imageParsed; if(imageUrl){try{imageParsed=new URL(imageUrl);}catch{return fail("Invalid product image URL",400,origin);}if(!["http:","https:"].includes(imageParsed.protocol))return fail("Invalid product image URL",400,origin);}
-    if (!name||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Arabic name and at least one valid price are required",400,origin);
+    const category=clean(x.category,40).toLowerCase();
+    const categoryExists=categoryKey(category)?await env.DB.prepare("SELECT id FROM product_categories WHERE category_key=? AND active=1").bind(category).first():null;
+    if (!name||!values.length||values.some(v=>!Number.isFinite(v)||v<0)||!categoryExists) return fail("Arabic name, valid price and active category are required",400,origin);
     const productId=id(), basePrice=Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0]));
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",basePrice,imageUrl||null,x.active===false?0:1),
+      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),category,basePrice,imageUrl||null,x.active===false?0:1),
       ...priceStatements(productId,x)
     ]);
     return response({ok:true,id:productId},201,origin);
@@ -459,9 +488,11 @@ async function route(request, env, origin) {
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>Number(x[k]));
     const imageUrl=clean(x.image_url,2000);
     let imageParsed; if(imageUrl){try{imageParsed=new URL(imageUrl);}catch{return fail("Invalid product image URL",400,origin);}if(!["http:","https:"].includes(imageParsed.protocol))return fail("Invalid product image URL",400,origin);}
-    if (!clean(x.name_ar,180)||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Invalid product fields",400,origin);
+    const category=clean(x.category,40).toLowerCase();
+    const categoryExists=categoryKey(category)?await env.DB.prepare("SELECT id FROM product_categories WHERE category_key=? AND active=1").bind(category).first():null;
+    if (!clean(x.name_ar,180)||!values.length||values.some(v=>!Number.isFinite(v)||v<0)||!categoryExists) return fail("Invalid product fields or inactive category",400,origin);
     await env.DB.batch([
-      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),imageUrl||null,x.active===false?0:1,productMatch[1]),
+      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),category,Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),imageUrl||null,x.active===false?0:1,productMatch[1]),
       env.DB.prepare("DELETE FROM product_prices WHERE product_id=?").bind(productMatch[1]),
       ...priceStatements(productMatch[1],x)
     ]);
@@ -525,6 +556,28 @@ async function route(request, env, origin) {
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
 
+  if (path === "/api/suggestions" && request.method === "POST") {
+    const x=await body(request);
+    if(!x) return fail("Invalid suggestion",400,origin);
+    const name=clean(x.name,160), message=clean(x.message,2500), type=clean(x.type,40);
+    if(!name||!message||!["suggestion","new_product","category","other"].includes(type)) return fail("Name, message and valid suggestion type are required",400,origin);
+    const suggestionId=id();
+    await env.DB.prepare("INSERT INTO suggestions(id,name,email,suggestion_type,message,status) VALUES(?,?,?,?,?,'pending')")
+      .bind(suggestionId,name,clean(x.email,254)||null,type,message).run();
+    return response({ok:true,id:suggestionId,status:"pending"},201,origin);
+  }
+  if (path === "/api/admin/suggestions" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM suggestions ORDER BY created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  const suggestionMatch=path.match(/^\/api\/admin\/suggestions\/([\w-]+)$/);
+  if(suggestionMatch && request.method==="PATCH") {
+    const x=await body(request), status=clean(x?.status,30);
+    if(!["pending","approved","rejected","archived"].includes(status)) return fail("Invalid suggestion status",400,origin);
+    const r=await env.DB.prepare("UPDATE suggestions SET status=? WHERE id=?").bind(status,suggestionMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes},200,origin);
+  }
+
   if (path === "/api/reviews" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid review",400,origin);
     const name=clean(x.customer_name,160), comment=clean(x.comment,3000), rating=Number(x.rating);
@@ -551,7 +604,7 @@ async function route(request, env, origin) {
   }
 
   if (path === "/api/media" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT id,file_key,media_type,created_at FROM media ORDER BY created_at DESC LIMIT 100").all();
+    const rows=await env.DB.prepare("SELECT id,file_key,media_type,created_at FROM media WHERE status='approved' ORDER BY created_at DESC LIMIT 100").all();
     return response({items:rows.results.map(x=>({...x,url:mediaUrl(url.origin,x.file_key),type:x.media_type}))},200,origin);
   }
 
@@ -581,8 +634,8 @@ async function route(request, env, origin) {
     const uploaded=await uploadToImageKit(file,env);
     if(path.endsWith("/media/upload")){
       const mediaId=id(), storageRef="ikfile:"+uploaded.fileId+"|"+uploaded.url;
-      await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,storageRef,mediaType).run();
-      return response({ok:true,id:mediaId,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,media_type:mediaType,size:file.size},201,origin);
+      await env.DB.prepare("INSERT INTO media(id,file_key,media_type,status) VALUES(?,?,?,'pending')").bind(mediaId,storageRef,mediaType).run();
+      return response({ok:true,id:mediaId,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,media_type:mediaType,status:"pending",size:file.size},201,origin);
     }
     return response({ok:true,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,size:file.size,content_type:file.type},201,origin);
   }
@@ -590,14 +643,21 @@ async function route(request, env, origin) {
     const rows=await env.DB.prepare("SELECT * FROM media ORDER BY created_at DESC").all();
     return response({items:rows.results.map(x=>({...x,file_key:mediaUrl(url.origin,x.file_key)}))},200,origin);
   }
+  const mediaStatusMatch=path.match(/^\/api\/admin\/media\/([\w-]+)\/status$/);
+  if(mediaStatusMatch && request.method==="PATCH") {
+    const x=await body(request), status=clean(x?.status,30);
+    if(!["pending","approved","rejected"].includes(status)) return fail("Invalid media status",400,origin);
+    const r=await env.DB.prepare("UPDATE media SET status=? WHERE id=?").bind(status,mediaStatusMatch[1]).run();
+    return response({ok:true,changes:r.meta.changes},200,origin);
+  }
   if (path === "/api/admin/media" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid media metadata",400,origin);
     const key=clean(x.file_key,2000), type=clean(x.media_type,30);
     let parsedUrl; try { parsedUrl=new URL(key); } catch { return fail("A valid public media URL is required",400,origin); }
     if (!["http:","https:"].includes(parsedUrl.protocol)||!["image","video"].includes(type)) return fail("A public HTTP(S) URL and media_type image/video are required",400,origin);
     const mediaId=id();
-    await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,type).run();
-    return response({ok:true,id:mediaId},201,origin);
+    await env.DB.prepare("INSERT INTO media(id,file_key,media_type,status) VALUES(?,?,?,'pending')").bind(mediaId,key,type).run();
+    return response({ok:true,id:mediaId,status:"pending"},201,origin);
   }
   const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);
   if (mediaMatch && request.method === "DELETE") {

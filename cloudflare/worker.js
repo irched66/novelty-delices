@@ -73,6 +73,67 @@ function imageKitError(data, status) {
   const message=clean(data?.message||data?.help||("ImageKit upload failed (HTTP "+status+")"),300);
   return message;
 }
+// Parse ISO-BMFF movie headers (MP4/MOV) on the server. Browser metadata checks are only UX;
+ // this parser is the enforcement point for the one-minute administrator upload limit.
+function readIsoBmffBox(view, offset, limit) {
+  if (offset + 8 > limit) return null;
+  const size32=view.getUint32(offset);
+  let size=size32, header=8;
+  if (size32===1) {
+    if (offset+16>limit) return null;
+    const extended=view.getBigUint64(offset+8);
+    if (extended>BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    size=Number(extended); header=16;
+  } else if (size32===0) {
+    size=limit-offset;
+  }
+  if (size<header || size>limit-offset) return null;
+  return {type:String.fromCharCode(view.getUint8(offset+4),view.getUint8(offset+5),view.getUint8(offset+6),view.getUint8(offset+7)),start:offset,size,header,end:offset+size};
+}
+async function validateIsoBmffVideoDuration(file) {
+  const bytes=await file.arrayBuffer();
+  const view=new DataView(bytes), limit=view.byteLength;
+  let offset=0, hasFtyp=false, moov=null;
+  while(offset<limit) {
+    const box=readIsoBmffBox(view,offset,limit);
+    if(!box) throw new Error("Invalid MP4/MOV container; video upload was rejected.");
+    if(box.type==="ftyp") hasFtyp=true;
+    if(box.type==="moov") moov=box;
+    offset=box.end;
+  }
+  if(!hasFtyp || !moov) throw new Error("MP4/MOV metadata is missing or unsupported; export a standard MP4/MOV file.");
+  let child=moov.start+moov.header;
+  while(child<moov.end) {
+    const box=readIsoBmffBox(view,child,moov.end);
+    if(!box) throw new Error("Invalid MP4/MOV metadata; video upload was rejected.");
+    if(box.type==="mvhd") {
+      const p=box.start+box.header;
+      if(p+4>box.end) throw new Error("Invalid video duration metadata.");
+      const version=view.getUint8(p);
+      let timescale, duration;
+      if(version===0) {
+        if(p+20>box.end) throw new Error("Invalid video duration metadata.");
+        timescale=view.getUint32(p+12);
+        duration=view.getUint32(p+16);
+      } else if(version===1) {
+        if(p+32>box.end) throw new Error("Invalid video duration metadata.");
+        timescale=view.getUint32(p+20);
+        const raw=view.getBigUint64(p+24);
+        if(raw>BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Video duration metadata is out of range.");
+        duration=Number(raw);
+      } else {
+        throw new Error("Unsupported MP4/MOV metadata version.");
+      }
+      if(!timescale || !duration) throw new Error("Video duration could not be verified; upload rejected.");
+      const seconds=duration/timescale;
+      if(!Number.isFinite(seconds) || seconds<=0 || seconds>60)
+        throw new Error("Video duration must not exceed 60 seconds.");
+      return seconds;
+    }
+    child=box.end;
+  }
+  throw new Error("MP4/MOV duration metadata is missing; upload rejected.");
+}
 async function uploadToImageKit(file, env) {
   if (!env.IMAGEKIT_PRIVATE_KEY || !env.IMAGEKIT_URL_ENDPOINT)
     throw new Error("ImageKit is not configured: add IMAGEKIT_PRIVATE_KEY and IMAGEKIT_URL_ENDPOINT to Worker secrets");
@@ -573,11 +634,12 @@ async function route(request, env, origin) {
     let form; try { form=await request.formData(); } catch { return fail("Expected multipart file upload",400,origin); }
     const file=form.get("file"), mediaType=clean(form.get("media_type"),10);
     if (!file || typeof file==="string" || typeof file.stream!=="function" || !file.size) return fail("Choose a file first",400,origin);
-    const imageTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}, videoTypes={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
+    const imageTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}, videoTypes={"video/mp4":"mp4","video/quicktime":"mov"};
     const isImage=!!imageTypes[file.type], isVideo=!!videoTypes[file.type];
     if (!isImage&&!isVideo) return fail("Supported formats: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV",415,origin);
     if (file.size>(isImage?10:50)*1024*1024) return fail(isImage?"Image limit is 10 MB":"Video limit is 50 MB",413,origin);
     if (path.endsWith("/media/upload") && mediaType!==(isImage?"image":"video")) return fail("Media type does not match the uploaded file",400,origin);
+    if (isVideo) await validateIsoBmffVideoDuration(file);
     const uploaded=await uploadToImageKit(file,env);
     if(path.endsWith("/media/upload")){
       const mediaId=id(), storageRef="ikfile:"+uploaded.fileId+"|"+uploaded.url;

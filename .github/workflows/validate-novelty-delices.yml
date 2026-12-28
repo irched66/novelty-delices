@@ -68,3 +68,5 @@ jobs:
         run: python cloudflare/tests/validate-ads-submissions.py
       - name: Test server-side video duration enforcement
         run: node cloudflare/tests/validate-video-duration.mjs
+      - name: Validate five-digit order postal codes
+        run: python cloudflare/tests/validate-order-postal-code.py

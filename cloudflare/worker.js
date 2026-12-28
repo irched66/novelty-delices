@@ -123,7 +123,7 @@ async function route(request, env, origin) {
   // Branch previews share the production API only for public, read-only content.
   // Authentication, orders, review submissions, analytics and every mutation are denied.
   if (isPreviewOrigin(origin)) {
-    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories"].includes(path);
+    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions"].includes(path);
     const mediaRead = path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD");
     if (!publicRead && !mediaRead) return fail("This deployment is a read-only preview. Administration and writes are disabled.",403,origin);
   }
@@ -556,6 +556,10 @@ async function route(request, env, origin) {
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
 
+  if (path === "/api/suggestions" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,name,suggestion_type,message,created_at FROM suggestions WHERE status='approved' ORDER BY created_at DESC LIMIT 50").all();
+    return response({items:rows.results},200,origin);
+  }
   if (path === "/api/suggestions" && request.method === "POST") {
     const x=await body(request);
     if(!x) return fail("Invalid suggestion",400,origin);

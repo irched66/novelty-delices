@@ -656,7 +656,7 @@ async function route(request, env, origin) {
     const rows=await env.DB.prepare("SELECT * FROM visitor_submissions ORDER BY created_at DESC LIMIT 300").all();
     return response({items:rows.results},200,origin);
   }
-  const submissionMatch=path.match(/^\\/api\\/admin\\/submissions\\/([\\w-]+)$/);
+  const submissionMatch=path.match(/^\/api\/admin\/submissions\/([\w-]+)$/);
   if(submissionMatch&&request.method==="PATCH"){
     const x=await body(request),status=clean(x?.status,20);
     if(!["pending","approved","rejected"].includes(status))return fail("Invalid submission status",400,origin);
@@ -680,7 +680,7 @@ async function route(request, env, origin) {
       .bind(adId,title,clean(x.title_fr,180),clean(x.title_en,180),clean(x.body_ar,1000),clean(x.body_fr,1000),clean(x.body_en,1000),imageUrl||null,linkUrl||null,starts,ends,x.active===false?0:1).run();
     return response({ok:true,id:adId},201,origin);
   }
-  const adMatch=path.match(/^\\/api\\/admin\\/ads\\/([\\w-]+)$/);
+  const adMatch=path.match(/^\/api\/admin\/ads\/([\w-]+)$/);
   if(adMatch&&(request.method==="PUT"||request.method==="PATCH")){
     const x=await body(request);if(!x)return fail("Invalid ad campaign",400,origin);
     const title=clean(x.title_ar,180);if(!title)return fail("Arabic ad title is required",400,origin);

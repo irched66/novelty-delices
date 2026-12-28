@@ -85,7 +85,7 @@ $('#menuBtn').onclick=()=>$('#mainNav').classList.toggle('open');$$('#mainNav a'
 $('#openCart').onclick=()=>$('#cartOverlay').classList.add('open');$('#adminOpen').onclick=()=>{$('#adminOverlay').classList.add('open');renderAdmin()};$$('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).classList.remove('open'));$('#cartToContact').onclick=()=>{$('#cartOverlay').classList.remove('open');location.hash='#contact';if(cart.length)$('#orderForm [name=details]').value=cart.map(x=>x.title).join('، ')};
 $$('.admin-tabs button').forEach(b=>b.onclick=()=>{$$('.admin-tabs button').forEach(x=>x.classList.toggle('active',x===b));$$('.admin-panel').forEach(p=>p.classList.toggle('hidden',p.id!==b.dataset.tab))});
 $('#productForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),file=f.get('image'),p={title:f.get('title'),category:f.get('category'),description:f.get('description'),piece:f.get('piece'),kg:f.get('kg'),half:f.get('half'),wholesale:f.get('wholesale'),image:''};if(file&&file.size){let r=new FileReader();r.onload=()=>{p.image=r.result;products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')};r.readAsDataURL(file)}else{products.push(p);persist();renderProducts();renderAdmin();e.target.reset();toast('أضيف المنتج محلياً')}};
-$('#mediaUpload').onchange=e=>{[...e.target.files].forEach(file=>{let r=new FileReader();r.onload=()=>{media.push({name:file.name,type:file.type,url:r.result});persist();renderMedia();renderAdmin()};r.readAsDataURL(file)})};
+// Media uploads are handled by the authenticated API handler below; never store uploaded binaries in localStorage.
 $('#saveSettings').onclick=()=>{settings={whatsapp:$('#whatsappSetting').value,email:$('#emailSetting').value,delivery:$('#deliverySetting').value};localStorage.setItem('noveltySettings',JSON.stringify(settings));toast('حُفظت الإعدادات على هذا الجهاز')};
 $('#orderForm').onsubmit=async e=>{
  e.preventDefault();
@@ -241,8 +241,28 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   if(m){
    const mediaHost=$('#adminMediaList');
    const mediaForm=document.createElement('form');mediaForm.style.cssText='display:grid;gap:8px;margin:10px 0';
-   mediaForm.innerHTML='<label>رفع صورة أو فيديو من الهاتف<input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><label>أو رابط عام جاهز (اختياري)<input name="url" type="url" placeholder="https://..."></label><label>النوع<select name="type"><option value="image">صورة</option><option value="video">فيديو</option></select></label><button class="btn primary" type="submit">رفع وإضافة إلى المعرض</button><small>الصور حتى 10 MB، والفيديوهات حتى 50 MB.</small>';
-   mediaForm.onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(mediaForm),file=fd.get('file'),type=fd.get('type');try{if(file&&file.size)await api.upload('/api/admin/media/upload',file,type);else if(fd.get('url'))await api.request('/api/admin/media',{method:'POST',body:JSON.stringify({file_key:fd.get('url'),media_type:type})});else throw new Error('اختر ملفاً أو أدخل رابطاً عاماً.');mediaForm.reset();await loadAdmin();await loadPublicMedia();toast('تم رفع الوسائط وحفظها على الخادم.');}catch(err){toast('تعذر رفع الوسائط: '+err.message);}};
+   mediaForm.innerHTML='<label>رفع عدة صور أو فيديوهات من الهاتف<input name="file" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><label>أو رابط عام جاهز (اختياري)<input name="url" type="url" placeholder="https://..."></label><label>النوع<select name="type"><option value="image">صورة</option><option value="video">فيديو</option></select></label><button class="btn primary" type="submit">رفع وإضافة إلى المعرض</button><small>يمكن اختيار عدة ملفات؛ الصور حتى 10 MB والفيديوهات حتى 50 MB. تُرفع الملفات بالتتابع لتفادي انقطاع الاتصال.</small>';
+   mediaForm.onsubmit=async ev=>{
+ ev.preventDefault();const fd=new FormData(mediaForm),files=Array.from(fd.getAll('file')).filter(file=>file&&file.size),url=String(fd.get('url')||'').trim(),selectedType=fd.get('type');
+ const submit=mediaForm.querySelector('[type="submit"]');if(submit?.disabled)return;
+ let uploaded=0;
+ try{
+  if(files.length){
+   for(let i=0;i<files.length;i++){
+    const file=files[i],type=file.type.startsWith('video/')?'video':'image';
+    if(submit){submit.disabled=true;submit.textContent='رفع '+(i+1)+' من '+files.length+'…';}
+    const result=await api.upload('/api/admin/media/upload',file,type);
+    if(!result?.ok||result.status!=='pending'||!result.id)throw new Error('لم يؤكد الخادم حفظ '+file.name);
+    uploaded++;
+   }
+  }else if(url){
+   await api.request('/api/admin/media',{method:'POST',body:JSON.stringify({file_key:url,media_type:selectedType})});uploaded=1;
+  }else throw new Error('اختر ملفاً واحداً على الأقل أو أدخل رابطاً عاماً.');
+  mediaForm.reset();await loadAdmin();await loadPublicMedia();
+  toast('تم رفع '+uploaded+' ملفاً وحفظها قيد مراجعة المشرف.');
+ }catch(err){toast('تم حفظ '+uploaded+' ملفاً. تعذر إكمال الرفع: '+err.message);}
+ finally{if(submit){submit.disabled=false;submit.textContent='رفع وإضافة إلى المعرض';}}
+};
    mediaHost.append(mediaForm);
    m.items.forEach(item=>{
     const row=document.createElement('div');row.className='admin-product-row';
@@ -329,7 +349,22 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   catch(err){toast('تعذر حفظ الإعدادات: '+err.message);}
  };
  const mediaInput=$('#mediaUpload');
- if(mediaInput){mediaInput.disabled=true;const note=document.createElement('p');note.className='form-note';note.textContent='رفع الصور والفيديوهات المشتركة متوقف مؤقتاً حتى اعتماد مساحة تخزين مجانية موثوقة. لن نعرض نجاحاً وهمياً ولن نخزن ملفات كبيرة داخل المتصفح.';mediaInput.parentElement.append(note);}
+ if(mediaInput){mediaInput.disabled=false;mediaInput.multiple=true;mediaInput.onchange=async e=>{
+   const files=Array.from(e.target.files||[]);if(!files.length)return;
+   if(!sessionStorage.getItem(tokenKey)){toast('سجّل الدخول إلى الإدارة قبل رفع الوسائط.');e.target.value='';return;}
+   let uploaded=0;
+   try{
+    for(let i=0;i<files.length;i++){
+     const file=files[i],type=file.type.startsWith('video/')?'video':'image';
+     toast('جارٍ رفع '+(i+1)+' من '+files.length+': '+file.name);
+     const result=await api.upload('/api/admin/media/upload',file,type);
+     if(!result?.ok||result.status!=='pending'||!result.id)throw new Error('لم يؤكد الخادم حفظ '+file.name);
+     uploaded++;
+    }
+    e.target.value='';await loadAdmin();await loadPublicMedia();
+    toast('تم رفع '+uploaded+' ملفاً وإرسالها لموافقة المشرف.');
+   }catch(err){e.target.value='';try{await loadAdmin();}catch{}toast('تم رفع '+uploaded+' من '+files.length+' ملفاً. تعذر إكمال الباقي: '+err.message);}
+  };}
  loadPublicProducts();loadPublicCategories();loadPublicMedia();loadApprovedSuggestions();
  api.request('/api/settings').then(data=>{settings={...settings,...data.settings};if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery_fee!==undefined)$('#deliverySetting').value=settings.delivery_fee;}).catch(err=>console.warn('NOVELTY settings:',err.message));
  if(sessionStorage.getItem(tokenKey))loadAdmin();

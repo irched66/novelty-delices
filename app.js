@@ -135,7 +135,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const api={
   async request(path,options={}){
    const method=String(options.method||'GET').toUpperCase();
-   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
+   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
    const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
    const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
@@ -149,7 +149,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  };
  api.upload=async(path,file,mediaType)=>{const form=new FormData();form.append('file',file);if(mediaType)form.append('media_type',mediaType);return api.request(path,{method:'POST',body:form});};
  window.NOVELTY_API=api;
- if(PREVIEW_HOST){$('#adminOpen')?.setAttribute('hidden','');document.querySelectorAll('form').forEach(form=>{const id=form.id;if(id==='orderForm'||id==='publicReviewForm')form.addEventListener('submit',event=>{event.preventDefault();toast('هذه معاينة للقراءة فقط.');},true);});}
+ if(PREVIEW_HOST){$('#adminOpen')?.setAttribute('hidden','');document.querySelectorAll('form').forEach(form=>{const id=form.id;if(id==='orderForm'||id==='publicReviewForm'||id==='publicSuggestionForm')form.addEventListener('submit',event=>{event.preventDefault();toast('هذه معاينة للقراءة فقط.');},true);});}
  const fromRow=p=>({id:p.id,title:(lang==='fr'?(p.name_fr||p.name_ar):lang==='en'?(p.name_en||p.name_ar):p.name_ar)||'NOVELTY',name_ar:p.name_ar,name_fr:p.name_fr,name_en:p.name_en,category:p.category||'traditional',description:p.description||'',piece:p.piece??p.price??'',kg:p.kg??'',half:p.half_wholesale??'',wholesale:p.wholesale??'',image:p.image_url||''});
  async function loadPublicProducts(){
   try{const data=await api.request('/api/products');products=data.items.map(fromRow);renderProducts();}catch(err){products=[];renderProducts();console.warn('NOVELTY API products:',err.message);}

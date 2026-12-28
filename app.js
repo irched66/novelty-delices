@@ -143,7 +143,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
    try{res=await fetch(API_BASE+path,{...options,headers});}
    catch(error){throw new Error('تعذر الاتصال بخادم الإدارة. تحقق من نشر Cloudflare Worker novelty-delices-api وضبط CORS للموقع. ('+(error?.message||'Network error')+')');}
    const data=await res.json().catch(()=>({error:'استجابة الخادم غير صالحة'}));
-   if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+   if(!res.ok){const detail=data.detail?' — '+data.detail:(data.error_id?' (مرجع الخطأ: '+data.error_id+')':'');throw new Error((data.error||('HTTP '+res.status))+detail);}
    return data;
   }
  };

@@ -465,9 +465,22 @@ async function route(request, env, origin) {
 
 
   if (path === "/api/analytics" && request.method === "GET") {
-    const visitors = await env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS total_visitors FROM novelty_analytics_visits").first();
-    const downloads = await env.DB.prepare("SELECT COUNT(*) AS total_downloads FROM novelty_analytics_downloads").first();
-    return response({total_visitors:visitors.total_visitors||0,total_downloads:downloads.total_downloads||0},200,origin);
+    let totalVisitors=0,totalDownloads=0;
+    if(await tableExists("novelty_analytics_visits")) {
+      const row=await env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS total FROM novelty_analytics_visits").first();
+      totalVisitors=Number(row?.total||0);
+    } else if(await tableExists("site_visits_daily")) {
+      const row=await env.DB.prepare("SELECT COUNT(*) AS total FROM site_visits_daily").first();
+      totalVisitors=Number(row?.total||0);
+    }
+    if(await tableExists("novelty_analytics_downloads")) {
+      const row=await env.DB.prepare("SELECT COUNT(*) AS total FROM novelty_analytics_downloads").first();
+      totalDownloads=Number(row?.total||0);
+    } else if(await tableExists("site_downloads")) {
+      const row=await env.DB.prepare("SELECT COUNT(*) AS total FROM site_downloads").first();
+      totalDownloads=Number(row?.total||0);
+    }
+    return response({total_visitors:totalVisitors,total_downloads:totalDownloads},200,origin);
   }
   if (path === "/api/analytics/visit" && request.method === "POST") {
     const x=await body(request), visitorId=clean(x?.visitor_id,80);
@@ -486,9 +499,13 @@ async function route(request, env, origin) {
 
   const priceTypes = ["piece","kg","half_wholesale","wholesale"];
   const tableColumns = async table => {
-    if (!["products","product_prices"].includes(table)) throw new Error("Unsupported schema inspection");
+    if (!["products","product_prices","media"].includes(table)) throw new Error("Unsupported schema inspection");
     const result = await env.DB.prepare("PRAGMA table_info("+table+")").all();
     return new Set((result.results||[]).map(column=>column.name));
+  };
+  const tableExists = async table => {
+    if (!["ads","visitor_submissions","visitor_submission_limits","novelty_analytics_visits","novelty_analytics_downloads","site_visits_daily","site_downloads"].includes(table)) throw new Error("Unsupported table inspection");
+    return !!(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").bind(table).first());
   };
   const attachPrices = async rows => {
     if (!rows.length) return rows;
@@ -646,10 +663,12 @@ async function route(request, env, origin) {
   // Public advertising and moderated visitor preparation submissions.
   if (path === "/api/ads" && request.method === "GET") {
     const now=Math.floor(Date.now()/1000);
+    if(!(await tableExists("ads"))) return response({items:[]},200,origin);
     const rows=await env.DB.prepare("SELECT id,title_ar,title_fr,title_en,body_ar,body_fr,body_en,image_url,link_url FROM ads WHERE active=1 AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>=?) ORDER BY created_at DESC LIMIT 20").bind(now,now).all();
     return response({items:rows.results},200,origin);
   }
   if (path === "/api/submissions" && request.method === "GET") {
+    if(!(await tableExists("visitor_submissions"))) return response({items:[]},200,origin);
     const rows=await env.DB.prepare("SELECT id,customer_name,title,description,image_url,created_at FROM visitor_submissions WHERE status='approved' ORDER BY reviewed_at DESC,created_at DESC LIMIT 50").all();
     return response({items:rows.results},200,origin);
   }
@@ -663,6 +682,7 @@ async function route(request, env, origin) {
     const imageTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
     if(!imageTypes[file.type])return fail("Only JPG, PNG, WEBP or GIF photos are accepted",415,origin);
     if(file.size>10*1024*1024)return fail("Submission photo limit is 10 MB",413,origin);
+    if(!(await tableExists("visitor_submissions"))||!(await tableExists("visitor_submission_limits"))) return fail("Visitor submissions require migration 0005; no data was changed.",503,origin);
     const ip=request.headers.get("cf-connecting-ip")||"unknown",ipHash=b64url(await sha256("submission:"+ip));
     const now=Math.floor(Date.now()/1000);
     const rate=await env.DB.prepare("SELECT window_started_at,attempts FROM visitor_submission_limits WHERE ip_hash=?").bind(ipHash).first();
@@ -676,6 +696,7 @@ async function route(request, env, origin) {
     return response({ok:true,id:submissionId,status:"pending"},201,origin);
   }
   if (path === "/api/admin/submissions" && request.method === "GET") {
+    if(!(await tableExists("visitor_submissions"))) return response({items:[]},200,origin);
     const rows=await env.DB.prepare("SELECT * FROM visitor_submissions ORDER BY created_at DESC LIMIT 300").all();
     return response({items:rows.results},200,origin);
   }
@@ -688,10 +709,12 @@ async function route(request, env, origin) {
     return response({ok:true,changes:result.meta.changes},200,origin);
   }
   if (path === "/api/admin/ads" && request.method === "GET") {
+    if(!(await tableExists("ads"))) return response({items:[]},200,origin);
     const rows=await env.DB.prepare("SELECT * FROM ads ORDER BY created_at DESC LIMIT 300").all();
     return response({items:rows.results},200,origin);
   }
   if (path === "/api/admin/ads" && request.method === "POST") {
+    if(!(await tableExists("ads"))) return fail("Advertising management requires migration 0005; no data was changed.",503,origin);
     const x=await body(request);if(!x)return fail("Invalid ad campaign",400,origin);
     const title=clean(x.title_ar,180);if(!title)return fail("Arabic ad title is required",400,origin);
     const imageUrl=clean(x.image_url,2000),linkUrl=clean(x.link_url,2000);
@@ -705,6 +728,7 @@ async function route(request, env, origin) {
   }
   const adMatch=path.match(/^\/api\/admin\/ads\/([\w-]+)$/);
   if(adMatch&&(request.method==="PUT"||request.method==="PATCH")){
+    if(!(await tableExists("ads"))) return fail("Advertising management requires migration 0005; no data was changed.",503,origin);
     const x=await body(request);if(!x)return fail("Invalid ad campaign",400,origin);
     const title=clean(x.title_ar,180);if(!title)return fail("Arabic ad title is required",400,origin);
     const imageUrl=clean(x.image_url,2000),linkUrl=clean(x.link_url,2000);
@@ -717,7 +741,9 @@ async function route(request, env, origin) {
   }
 
   if (path === "/api/media" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT id,file_key,media_type,album_name,caption,created_at FROM media ORDER BY created_at DESC LIMIT 100").all();
+    const columns=await tableColumns("media");
+    const albumColumns=(columns.has("album_name")?",album_name":"")+(columns.has("caption")?",caption":"");
+    const rows=await env.DB.prepare("SELECT id,file_key,media_type"+albumColumns+",created_at FROM media ORDER BY created_at DESC LIMIT 100").all();
     return response({items:rows.results.map(x=>({id:x.id,url:mediaUrl(url.origin,x.file_key),type:x.media_type,album_name:x.album_name||"عام",caption:x.caption||"",created_at:x.created_at}))},200,origin);
   }
 
@@ -749,7 +775,11 @@ async function route(request, env, origin) {
     const uploaded=await uploadToImageKit(file,env);
     if(path.endsWith("/media/upload")){
       const mediaId=id(), storageRef="ikfile:"+uploaded.fileId+"|"+uploaded.url;
-      await env.DB.prepare("INSERT INTO media(id,file_key,media_type,album_name,caption) VALUES(?,?,?,?,?)").bind(mediaId,storageRef,mediaType,albumName,caption||null).run();
+      const mediaColumns=await tableColumns("media");
+      if(mediaColumns.has("album_name")&&mediaColumns.has("caption"))
+        await env.DB.prepare("INSERT INTO media(id,file_key,media_type,album_name,caption) VALUES(?,?,?,?,?)").bind(mediaId,storageRef,mediaType,albumName,caption||null).run();
+      else
+        await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,storageRef,mediaType).run();
       return response({ok:true,id:mediaId,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,media_type:mediaType,size:file.size},201,origin);
     }
     return response({ok:true,key:uploaded.url,url:uploaded.url,file_id:uploaded.fileId,size:file.size,content_type:file.type},201,origin);

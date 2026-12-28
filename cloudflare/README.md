@@ -49,9 +49,11 @@ Administrator (Bearer session required):
 
 Media record deletion is intentionally disabled (HTTP 405) to protect stored files and metadata. Do not describe it as available until a safe archive/retention flow is implemented.
 
-## Current known gaps
+## Remaining verification
 
-The current admin interface does not yet provide a complete ad-campaign manager or a moderated visitor-preparation submission workflow with photo attachments. These must be implemented and tested before describing the platform as feature-complete. Live ImageKit upload, mail delivery, D1 migration and end-to-end checkout have not been verified from this branch.
+The branch now includes an ad-campaign manager with optional image/link and start/end scheduling, plus a visitor preparation form with photo upload and an approval queue. Visitor submissions are private by default, rate-limited to three per IP hash per hour, and become public only after administrator approval. Ads appear publicly only while active and within their configured schedule.
+
+These features passed static regression checks and a local SQLite migration smoke test. Live ImageKit upload, mail delivery, D1 migration against a staging copy and end-to-end checkout have not been verified from this branch.
 
 ## Safe release checklist
 
@@ -61,5 +63,5 @@ The current admin interface does not yet provide a complete ad-campaign manager 
 4. Apply additive migrations to a staging copy first; verify product prices, orders, admins, reviews, settings, counters and media remain intact.
 5. Test admin login, one-time setup only if no admin exists, and email recovery using the owner's mailer.
 6. Test ImageKit upload/playback using non-production media.
-7. Test products with each price tier, checkout, order moderation, review moderation and mobile layouts.
+7. Test products with each price tier, checkout, order moderation, review moderation, ad scheduling, visitor submission approval/rejection and mobile layouts.
 8. Obtain explicit owner approval before any production migration, Worker deploy, Pages publish or merge.

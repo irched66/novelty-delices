@@ -546,7 +546,7 @@ async function route(request, env, origin) {
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
     const name=clean(x.customer_name,160), phone=clean(x.phone,40), postalCode=clean(x.postal_code,12), parsedItems=Array.isArray(x.items)?x.items.slice(0,99):[];
     if (!name || !phone || !parsedItems.length) return fail("Name, phone and order items are required",400,origin);
-    if (!/^\\d{5}$/.test(postalCode)) return fail("A valid 5-digit postal code is required",400,origin);
+    if (!/^\d{5}$/.test(postalCode)) return fail("A valid 5-digit postal code is required",400,origin);
     const orderId=id(), itemStatements=[], normalizedItems=[];
     let calculatedTotal=0;
     for (const item of parsedItems) {

@@ -1,5 +1,5 @@
-const CACHE='novelty-delices-v16';
-const ASSETS=['/','/index.html','/styles.css?v=4','/planner.css','/planner.js','/viewer.js','/app.js?v=4','/pwa-install.js','/admin-entry.js','/manifest.webmanifest','/nova.svg','/Screenshot_20261221-134833.jpg','/images%20(6).jpeg','/575261792_1797857305924870.mp4?v=2','/data/algeria-admin.json'];
+const CACHE='novelty-delices-v17';
+const ASSETS=['/','/index.html','/styles.css?v=5','/planner.css','/planner.js','/viewer.js','/app.js?v=5','/pwa-install.js','/admin-entry.js','/manifest.webmanifest','/nova.svg','/Screenshot_20261221-134833.jpg','/images%20(6).jpeg','/575261792_1797857305924870.mp4?v=2','/data/algeria-admin.json'];
 self.addEventListener('install',event=>{self.skipWaiting();event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).catch(()=>{}));});
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{const request=event.request;if(request.method!=='GET')return;const url=new URL(request.url);if(url.origin!==self.location.origin)return;

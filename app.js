@@ -456,41 +456,25 @@ if(novaLauncher){
   if(novaDragged){novaSuppressClick=true;window.setTimeout(()=>{novaSuppressClick=false},500);}
   novaDrag=null;
  };
- // Mouse and pen use Pointer Events; Android touch uses native Touch Events.
+ // Use Pointer Events for mouse, pen and Android touch. Pointer capture keeps
+ // move/up events attached to the launcher even when the finger leaves its bounds.
  novaLauncher.addEventListener('pointerdown',event=>{
-  if(event.pointerType==='touch'||!novaPanel.hidden||event.isPrimary===false)return;
+  if(!novaPanel.hidden||event.isPrimary===false)return;
+  if(event.pointerType==='mouse'&&event.button!==0)return;
   beginNovaDrag(event.clientX,event.clientY,event.pointerId,'pointer');
   try{novaLauncher.setPointerCapture(event.pointerId)}catch(_){}
  });
  novaLauncher.addEventListener('pointermove',event=>{
   if(!novaDrag||novaDrag.source!=='pointer'||event.pointerId!==novaDrag.id)return;
+  if(event.cancelable)event.preventDefault();
   moveNovaDrag(event.clientX,event.clientY);
- });
- novaLauncher.addEventListener('pointerup',event=>{
-  if(novaDrag?.source==='pointer'&&event.pointerId===novaDrag.id)endNovaDrag();
- });
- novaLauncher.addEventListener('pointercancel',event=>{
-  if(novaDrag?.source==='pointer'&&event.pointerId===novaDrag.id)endNovaDrag();
- });
- novaLauncher.addEventListener('touchstart',event=>{
-  if(!novaPanel.hidden||event.touches.length!==1)return;
-  const touch=event.touches[0];
-  beginNovaDrag(touch.clientX,touch.clientY,touch.identifier,'touch');
- },{passive:true});
- novaLauncher.addEventListener('touchmove',event=>{
-  if(!novaDrag||novaDrag.source!=='touch')return;
-  const touch=Array.from(event.changedTouches).find(item=>item.identifier===novaDrag.id);
-  if(!touch)return;
-  if(!novaDragged&&Math.hypot(touch.clientX-novaDrag.x,touch.clientY-novaDrag.y)<6)return;
-  event.preventDefault();
-  moveNovaDrag(touch.clientX,touch.clientY);
  },{passive:false});
- const finishNovaTouch=event=>{
-  if(!novaDrag||novaDrag.source!=='touch')return;
-  if(Array.from(event.changedTouches).some(item=>item.identifier===novaDrag.id))endNovaDrag();
+ const finishNovaPointer=event=>{
+  if(novaDrag?.source==='pointer'&&event.pointerId===novaDrag.id)endNovaDrag();
  };
- novaLauncher.addEventListener('touchend',finishNovaTouch,{passive:true});
- novaLauncher.addEventListener('touchcancel',finishNovaTouch,{passive:true});
+ novaLauncher.addEventListener('pointerup',finishNovaPointer);
+ novaLauncher.addEventListener('pointercancel',finishNovaPointer);
+ novaLauncher.addEventListener('lostpointercapture',finishNovaPointer);
  novaLauncher.onclick=()=>{
   if(novaSuppressClick)return;
   novaLauncher.classList.remove('nova-tapped');void novaLauncher.offsetWidth;novaLauncher.classList.add('nova-tapped');

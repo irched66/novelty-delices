@@ -11,7 +11,7 @@ assert 'maxlength="5" pattern="[0-9]{5}"' in index
 assert "postal_code:String(f.get('postalCode')||'')" in app
 
 # The server independently validates the submitted value before storing it.
-assert r"if (!/^d{5}$/.test(postalCode))" in worker
+assert ("if (!/^" + chr(92) + "d{5}$/.test(postalCode))") in worker
 assert "clean(x.district,120),postalCode)" in worker
 
 # Administrators can see the postal code on every stored order.

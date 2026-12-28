@@ -13,6 +13,14 @@ database_access = worker.index('if (!env.DB) return fail("D1 binding DB is missi
 assert guard < database_access, "Preview guard must run before any database-backed route"
 assert 'request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions"].includes(path)' in worker
 assert 'if (!publicRead && !mediaRead) return fail(' in worker
+assert 'path === "/api/suggestions" && request.method === "GET"' in worker
+assert 'path === "/api/suggestions" && request.method === "POST"' in worker
+assert "WHERE status='approved' ORDER BY created_at DESC LIMIT 100" in worker
+assert "INSERT INTO media(id,file_key,media_type,status) VALUES(?,?,?,'pending')" in worker
+assert "UPDATE media SET status=? WHERE id=?" in worker
+assert "UPDATE suggestions SET status=? WHERE id=?" in worker
+assert "UPDATE product_categories SET active=? WHERE id=?" in worker
+
 
 # The storefront also hides admin tools and blocks all writes in branch previews.
 assert "const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev')" in app

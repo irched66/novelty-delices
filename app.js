@@ -429,33 +429,52 @@ const novaLauncher=$('#novaLauncher');
 if(novaLauncher){
  const novaWidget=$('#novaWidget'),novaPanel=$('#novaPanel');
  let novaDrag=null,novaDragged=false,novaSuppressClick=false;
- novaLauncher.addEventListener('pointerdown',event=>{
-  if(!novaPanel.hidden||event.isPrimary===false)return;
-  if(event.pointerType==='touch')event.preventDefault();
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const beginNovaDrag=(x,y,id,source)=>{
   const rect=novaWidget.getBoundingClientRect();
-  novaDrag={id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
+  novaDrag={id,source,x,y,left:rect.left,top:rect.top};
   novaDragged=false;
-  try{novaLauncher.setPointerCapture(event.pointerId)}catch(_){}
- });
- novaLauncher.addEventListener('pointermove',event=>{
-  if(!novaDrag||event.pointerId!==novaDrag.id)return;
-  const dx=event.clientX-novaDrag.x,dy=event.clientY-novaDrag.y;
-  if(!novaDragged&&Math.hypot(dx,dy)<7)return;
+ };
+ const moveNovaDrag=(x,y)=>{
+  if(!novaDrag)return;
+  const dx=x-novaDrag.x,dy=y-novaDrag.y;
+  if(!novaDragged&&Math.hypot(dx,dy)<6)return;
   novaDragged=true;
   const maxLeft=Math.max(8,window.innerWidth-novaWidget.offsetWidth-8);
   const maxTop=Math.max(8,window.innerHeight-novaLauncher.offsetHeight-8);
-  novaWidget.style.insetInlineEnd='auto';novaWidget.style.right='auto';
-  novaWidget.style.left=Math.max(8,Math.min(maxLeft,novaDrag.left+dx))+'px';
-  novaWidget.style.top=Math.max(8,Math.min(maxTop,novaDrag.top+dy))+'px';
+  const left=clamp(novaDrag.left+dx,8,maxLeft);
+  const top=clamp(novaDrag.top+dy,8,maxTop);
+  novaWidget.style.insetInlineEnd='auto';
+  novaWidget.style.insetInlineStart='auto';
+  novaWidget.style.left=left+'px';
+  novaWidget.style.right='auto';
+  novaWidget.style.top=top+'px';
   novaWidget.style.bottom='auto';
- });
- const finishNovaDrag=event=>{
-  if(!novaDrag||event.pointerId!==novaDrag.id)return;
-  if(novaDragged){novaSuppressClick=true;setTimeout(()=>{novaSuppressClick=false},450);}
+ };
+ const endNovaDrag=()=>{
+  if(!novaDrag)return;
+  if(novaDragged){novaSuppressClick=true;window.setTimeout(()=>{novaSuppressClick=false},500);}
   novaDrag=null;
  };
- novaLauncher.addEventListener('pointerup',finishNovaDrag);
- novaLauncher.addEventListener('pointercancel',finishNovaDrag);
+ // Use Pointer Events for mouse, pen and Android touch. Pointer capture keeps
+ // move/up events attached to the launcher even when the finger leaves its bounds.
+ novaLauncher.addEventListener('pointerdown',event=>{
+  if(!novaPanel.hidden||event.isPrimary===false)return;
+  if(event.pointerType==='mouse'&&event.button!==0)return;
+  beginNovaDrag(event.clientX,event.clientY,event.pointerId,'pointer');
+  try{novaLauncher.setPointerCapture(event.pointerId)}catch(_){}
+ });
+ novaLauncher.addEventListener('pointermove',event=>{
+  if(!novaDrag||novaDrag.source!=='pointer'||event.pointerId!==novaDrag.id)return;
+  if(event.cancelable)event.preventDefault();
+  moveNovaDrag(event.clientX,event.clientY);
+ },{passive:false});
+ const finishNovaPointer=event=>{
+  if(novaDrag?.source==='pointer'&&event.pointerId===novaDrag.id)endNovaDrag();
+ };
+ novaLauncher.addEventListener('pointerup',finishNovaPointer);
+ novaLauncher.addEventListener('pointercancel',finishNovaPointer);
+ novaLauncher.addEventListener('lostpointercapture',finishNovaPointer);
  novaLauncher.onclick=()=>{
   if(novaSuppressClick)return;
   novaLauncher.classList.remove('nova-tapped');void novaLauncher.offsetWidth;novaLauncher.classList.add('nova-tapped');

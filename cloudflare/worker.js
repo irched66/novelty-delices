@@ -485,26 +485,43 @@ async function route(request, env, origin) {
   }
 
   const priceTypes = ["piece","kg","half_wholesale","wholesale"];
+  const tableColumns = async table => {
+    if (!["products","product_prices"].includes(table)) throw new Error("Unsupported schema inspection");
+    const result = await env.DB.prepare("PRAGMA table_info("+table+")").all();
+    return new Set((result.results||[]).map(column=>column.name));
+  };
   const attachPrices = async rows => {
     if (!rows.length) return rows;
-    const ids = rows.map(p=>p.id), marks=ids.map(()=>"?").join(",");
-    const prices = await env.DB.prepare(`SELECT product_id,price_type,price FROM product_prices WHERE is_active=1 AND product_id IN (${marks})`).bind(...ids).all();
-    const byId = new Map();
-    for (const row of prices.results) {
-      if (!byId.has(row.product_id)) byId.set(row.product_id,{});
-      byId.get(row.product_id)[row.price_type] = row.price;
+    const ids=rows.map(p=>p.id), marks=ids.map(()=>"?").join(",");
+    const columns=await tableColumns("product_prices");
+    const normalized=columns.has("price_type")&&columns.has("is_active")&&columns.has("variant_id");
+    const prices=normalized
+      ? await env.DB.prepare(`SELECT product_id,price_type AS price_key,price FROM product_prices WHERE is_active=1 AND variant_id IS NULL AND product_id IN (${marks})`).bind(...ids).all()
+      : await env.DB.prepare(`SELECT product_id,unit AS price_key,price FROM product_prices WHERE active=1 AND product_id IN (${marks})`).bind(...ids).all();
+    const byId=new Map();
+    for(const row of prices.results||[]){
+      if(!byId.has(row.product_id))byId.set(row.product_id,{});
+      if(priceTypes.includes(row.price_key))byId.get(row.product_id)[row.price_key]=row.price;
     }
-    return rows.map(p=>{const prices=byId.get(p.id)||{};return {...p,...prices,piece:prices.piece??p.price??null};});
+    return rows.map(p=>{const tiers=byId.get(p.id)||{};return {...p,...tiers,piece:tiers.piece??p.price??null};});
   };
-  const priceStatements = (productId,x) => {
+  const priceStatements = async (productId,x) => {
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>[k,Number(x[k])]);
-    if (values.some(([,v])=>!Number.isFinite(v)||v<0)) throw new Error("Invalid price tier");
-    return values.map(([type,value])=>env.DB.prepare("INSERT INTO product_prices(id,product_id,unit,price,active,variant_id,price_type,currency,is_active,updated_at) VALUES(?,?,?,?,1,NULL,?,'DZD',1,CURRENT_TIMESTAMP) ON CONFLICT(product_id,price_type) WHERE variant_id IS NULL DO UPDATE SET unit=excluded.unit,price=excluded.price,active=1,is_active=1,updated_at=CURRENT_TIMESTAMP").bind(id(),productId,type,value,type));
+    if(values.some(([,v])=>!Number.isFinite(v)||v<0))throw new Error("Invalid price tier");
+    const columns=await tableColumns("product_prices");
+    if(columns.has("price_type")&&columns.has("is_active")&&columns.has("variant_id"))
+      return values.map(([type,value])=>env.DB.prepare("INSERT INTO product_prices(id,product_id,unit,price,active,variant_id,price_type,currency,is_active,updated_at) VALUES(?,?,?,?,1,NULL,?,'DZD',1,CURRENT_TIMESTAMP) ON CONFLICT(product_id,price_type) WHERE variant_id IS NULL DO UPDATE SET unit=excluded.unit,price=excluded.price,active=1,is_active=1,updated_at=CURRENT_TIMESTAMP").bind(id(),productId,type,value,type));
+    return values.flatMap(([type,value])=>[
+      env.DB.prepare("UPDATE product_prices SET price=?,active=1 WHERE product_id=? AND unit=?").bind(value,productId,type),
+      env.DB.prepare("INSERT INTO product_prices(id,product_id,unit,price,min_quantity,active) SELECT ?,?,?,?,1,1 WHERE NOT EXISTS (SELECT 1 FROM product_prices WHERE product_id=? AND unit=?)").bind(id(),productId,type,value,productId,type)
+    ]);
   };
 
   if (path === "/api/products" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description,category,price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
-    return response({items:await attachPrices(rows.results)},200,origin);
+    const columns=await tableColumns("products");
+    const categoryColumn=columns.has("category")?",category":"";
+    const rows=await env.DB.prepare("SELECT id,name_ar,name_fr,name_en,description"+categoryColumn+",price,image_url,active,created_at FROM products WHERE active=1 ORDER BY created_at DESC").all();
+    return response({items:await attachPrices(rows.results.map(p=>({...p,category:p.category||"traditional"})))},200,origin);
   }
   if (path === "/api/admin/products" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC").all();
@@ -517,10 +534,11 @@ async function route(request, env, origin) {
     let imageParsed; if(imageUrl){try{imageParsed=new URL(imageUrl);}catch{return fail("Invalid product image URL",400,origin);}if(!["http:","https:"].includes(imageParsed.protocol))return fail("Invalid product image URL",400,origin);}
     if (!name||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Arabic name and at least one valid price are required",400,origin);
     const productId=id(), basePrice=Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0]));
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",basePrice,imageUrl||null,x.active===false?0:1),
-      ...priceStatements(productId,x)
-    ]);
+    const productColumns=await tableColumns("products");
+    const insertProduct=productColumns.has("category")
+      ? env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,category,price,image_url,active) VALUES(?,?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",basePrice,imageUrl||null,x.active===false?0:1)
+      : env.DB.prepare("INSERT INTO products(id,name_ar,name_fr,name_en,description,price,image_url,active) VALUES(?,?,?,?,?,?,?,?)").bind(productId,name,clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),basePrice,imageUrl||null,x.active===false?0:1);
+    await env.DB.batch([insertProduct,...await priceStatements(productId,x)]);
     return response({ok:true,id:productId},201,origin);
   }
   const productMatch=path.match(/^\/api\/admin\/products\/([A-Za-z0-9_-]+)$/);
@@ -530,11 +548,12 @@ async function route(request, env, origin) {
     const imageUrl=clean(x.image_url,2000);
     let imageParsed; if(imageUrl){try{imageParsed=new URL(imageUrl);}catch{return fail("Invalid product image URL",400,origin);}if(!["http:","https:"].includes(imageParsed.protocol))return fail("Invalid product image URL",400,origin);}
     if (!clean(x.name_ar,180)||!values.length||values.some(v=>!Number.isFinite(v)||v<0)) return fail("Invalid product fields",400,origin);
-    await env.DB.batch([
-      env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0])),imageUrl||null,x.active===false?0:1,productMatch[1]),
-      env.DB.prepare("DELETE FROM product_prices WHERE product_id=?").bind(productMatch[1]),
-      ...priceStatements(productMatch[1],x)
-    ]);
+    const productColumns=await tableColumns("products");
+    const basePrice=Number(x.piece!==undefined&&x.piece!==null&&x.piece!==''?x.piece:(x.price!==undefined&&x.price!==null?x.price:values[0]));
+    const updateProduct=productColumns.has("category")
+      ? env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,category=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),["traditional","modern","pastry","savory","dough"].includes(x.category)?x.category:"traditional",basePrice,imageUrl||null,x.active===false?0:1,productMatch[1])
+      : env.DB.prepare("UPDATE products SET name_ar=?,name_fr=?,name_en=?,description=?,price=?,image_url=?,active=? WHERE id=?").bind(clean(x.name_ar,180),clean(x.name_fr,180),clean(x.name_en,180),clean(x.description,2000),basePrice,imageUrl||null,x.active===false?0:1,productMatch[1]);
+    await env.DB.batch([updateProduct,env.DB.prepare("DELETE FROM product_prices WHERE product_id=?").bind(productMatch[1]),...await priceStatements(productMatch[1],x)]);
     return response({ok:true},200,origin);
   }
   if (productMatch && request.method === "DELETE") {
@@ -560,7 +579,10 @@ async function route(request, env, origin) {
       if (productId) {
         const product=await env.DB.prepare("SELECT id FROM products WHERE id=? AND active=1").bind(productId).first();
         if (!product) return fail("A selected product is no longer available",409,origin);
-        const priceRow=await env.DB.prepare("SELECT price FROM product_prices WHERE product_id=? AND variant_id IS NULL AND price_type=? AND is_active=1").bind(productId,type).first();
+        const priceColumns=await tableColumns("product_prices");
+        const priceRow=priceColumns.has("price_type")&&priceColumns.has("is_active")&&priceColumns.has("variant_id")
+          ? await env.DB.prepare("SELECT price FROM product_prices WHERE product_id=? AND variant_id IS NULL AND price_type=? AND is_active=1").bind(productId,type).first()
+          : await env.DB.prepare("SELECT price FROM product_prices WHERE product_id=? AND unit=? AND active=1 ORDER BY created_at DESC LIMIT 1").bind(productId,type).first();
         if (priceRow) unitPrice=Number(priceRow.price);
         else if (type==="piece") {
           const legacy=await env.DB.prepare("SELECT price FROM products WHERE id=? AND active=1").bind(productId).first();

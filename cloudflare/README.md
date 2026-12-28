@@ -7,7 +7,7 @@ This directory contains the Worker and additive D1 migrations for NOVELTY DÉLIC
 - Database: `novelty-delices`
 - Database ID: `05f6ea8d-6b22-425d-85f1-66dd201ba609`
 
-Review every SQL file in `migrations/` before deployment. The migrations add price/order support, categories, analytics, password-recovery fields and media album metadata. They must be tested against a copy of the current schema first. Never run them against another ANRSH or unrelated database. No migration is applied to live D1 by work on this branch.
+Review every SQL file in `migrations/` before deployment. The migrations add price/order support, categories, analytics, password-recovery fields, media album metadata, ad campaigns and moderated visitor preparation submissions. They must be tested against a copy of the current schema first. Never run them against another ANRSH or unrelated database. No migration is applied to live D1 by work on this branch.
 
 ## Worker configuration
 
@@ -34,14 +34,16 @@ Recovery uses a six-digit email code, expires after 10 minutes, and is limited t
 ## API surface
 
 Public:
-- `GET /api/health`, `GET /api/products`, `GET /api/media`, `GET /api/settings`, `GET /api/reviews`, `GET /api/analytics`
-- `POST /api/orders`, `POST /api/reviews`
+- `GET /api/health`, `GET /api/products`, `GET /api/media`, `GET /api/settings`, `GET /api/reviews`, `GET /api/ads`, `GET /api/submissions`, `GET /api/analytics`
+- `POST /api/orders`, `POST /api/reviews`, `POST /api/submissions` (multipart image upload; pending moderation)
 - `POST /api/analytics/visit`, `POST /api/analytics/download`
 
 Administrator (Bearer session required):
 - `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id` (DELETE is a soft archive of the product)
 - `GET /api/admin/orders`, `PATCH /api/admin/orders/:id`
 - `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id`
+- `GET /api/admin/submissions`, `PATCH /api/admin/submissions/:id` (approve/reject visitor preparations)
+- `GET/POST /api/admin/ads`, `PUT/PATCH /api/admin/ads/:id` (scheduled campaigns)
 - `PUT /api/admin/settings`
 - `GET/POST /api/admin/media`, `POST /api/admin/media/upload`, `POST /api/admin/uploads`
 

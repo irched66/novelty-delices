@@ -434,3 +434,34 @@ footer .footer-brand span,footer p{color:#aebdcc}
   .hero{background-position:center center;padding-bottom:58px}
   .hero::after{font-size:8px;bottom:7px;inset-inline-end:10px}
 }
+
+
+/* Moderation and accessibility additions — readable dark form text. */
+.reviews-section .review-form,
+.suggestion-section .suggestion-form{color:#24384a}
+.reviews-section .review-form label,
+.suggestion-section .suggestion-form label{color:#24384a!important}
+.reviews-section .review-form input,
+.reviews-section .review-form select,
+.reviews-section .review-form textarea,
+.suggestion-section .suggestion-form input,
+.suggestion-section .suggestion-form select,
+.suggestion-section .suggestion-form textarea{background:#fff!important;color:#172b3e!important;border:1px solid #b9a77f!important;caret-color:#172b3e}
+.reviews-section .review-form input::placeholder,
+.reviews-section .review-form textarea::placeholder,
+.suggestion-section .suggestion-form input::placeholder,
+.suggestion-section .suggestion-form textarea::placeholder{color:#5b6875!important;opacity:1}
+.suggestion-section{padding:clamp(48px,6vw,78px) clamp(18px,6vw,8vw);background:#f4efe5;color:#24384a}
+.suggestion-section .section-head{max-width:1100px;margin:0 auto 24px}
+.suggestion-form{max-width:1100px;margin:auto;padding:clamp(16px,3vw,28px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#fffdf8;border:1px solid #d8c7a5;border-radius:18px;box-shadow:0 12px 35px #1c2a3812}
+.suggestion-form label{display:block;font-weight:700;font-size:14px}
+.suggestion-form .wide{grid-column:1/-1}
+.suggestion-form input,.suggestion-form select,.suggestion-form textarea{width:100%;margin-top:7px;padding:12px;border-radius:9px;font:inherit;min-height:46px}
+.suggestion-form textarea{min-height:110px}
+.suggestion-form button{min-height:48px}
+.suggestion-form .review-status{margin:0;color:#23415b;line-height:1.7}
+.review-status.error{color:#a52b35}
+.nova-launcher{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.nova-launcher:active{cursor:grabbing}
+.nova-launcher img,.nova-launcher span{pointer-events:none}
+@media(max-width:600px){.suggestion-form{grid-template-columns:1fr}.suggestion-form .wide{grid-column:auto}}

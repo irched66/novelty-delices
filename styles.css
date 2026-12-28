@@ -396,3 +396,18 @@ footer .footer-brand span,footer p{color:#aebdcc}
 .admin-login-link:focus-visible{outline:3px solid #8dd9ed;outline-offset:3px}
 .footer-admin-link{margin-inline-start:4px}
 @media(max-width:560px){.head-actions{gap:6px}.admin-login-link{min-height:32px;padding:6px 8px;font-size:10px}}
+
+/* Cirta FM official live radio feature */
+.radio-section{padding:clamp(42px,6vw,76px) clamp(18px,6vw,8vw);background:linear-gradient(120deg,#08182b,#123653 55%,#071426);border-block:1px solid rgba(216,182,110,.28)}
+.radio-card{max-width:1100px;margin:auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(18px,4vw,42px);padding:clamp(22px,4vw,42px);border:1px solid rgba(232,199,125,.45);border-radius:24px;background:linear-gradient(135deg,rgba(20,54,82,.94),rgba(5,20,36,.96));box-shadow:0 20px 55px #0005}
+.radio-mark{width:76px;height:76px;display:grid;place-items:center;border-radius:50%;font-size:38px;color:#10233a;background:linear-gradient(135deg,#f0d99e,#b98d49);box-shadow:0 0 0 8px rgba(232,199,125,.1)}
+.radio-copy h2{margin:8px 0 10px;color:#fff1d6;font-size:clamp(24px,3vw,36px)}
+.radio-copy p{margin:0 0 18px;color:#c7d4df;line-height:1.9}
+.radio-listen{display:inline-flex;text-decoration:none;align-items:center;justify-content:center}
+.radio-copy small{display:block;margin-top:12px;color:#aebdcc;line-height:1.8;font-size:11px}
+.radio-frequency{height:66px;display:flex;align-items:center;gap:5px;direction:ltr}
+.radio-frequency span{display:block;width:5px;height:20px;border-radius:9px;background:#8dd9ed;opacity:.85;animation:cirtaWave 1s ease-in-out infinite alternate}
+.radio-frequency span:nth-child(2n){height:42px;animation-delay:.18s}.radio-frequency span:nth-child(3n){height:30px;animation-delay:.35s}.radio-frequency span:nth-child(4n){height:54px;animation-delay:.5s}
+@keyframes cirtaWave{from{transform:scaleY(.45);opacity:.55}to{transform:scaleY(1);opacity:1}}
+@media(max-width:620px){.radio-card{grid-template-columns:auto 1fr;gap:16px;padding:20px}.radio-mark{width:58px;height:58px;font-size:30px}.radio-frequency{grid-column:1/-1;justify-content:center;height:36px}.radio-frequency span{height:16px}.radio-frequency span:nth-child(2n){height:26px}.radio-frequency span:nth-child(4n){height:34px}}
+@media(prefers-reduced-motion:reduce){.radio-frequency span{animation:none}}

@@ -135,7 +135,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const api={
   async request(path,options={}){
    const method=String(options.method||'GET').toUpperCase();
-   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
+   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories','/api/suggestions'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
    const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
    const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    const token=sessionStorage.getItem(tokenKey);if(token)headers.authorization='Bearer '+token;
@@ -164,6 +164,19 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
     button.textContent=(lang==='fr'?item.name_fr:lang==='en'?item.name_en:item.name_ar)||item.name_ar||item.category_key;host.append(button);
    });
   }catch(error){console.warn('NOVELTY categories:',error.message);}
+ }
+ async function loadApprovedSuggestions(){
+  try{
+   const data=await api.request('/api/suggestions');
+   const host=$('#approvedSuggestionList');if(!host)return;
+   host.replaceChildren();
+   (data.items||[]).forEach(item=>{
+    const card=document.createElement('article');card.className='approved-suggestion-card';
+    const title=document.createElement('strong');title.textContent=String(item.name||'زائر NOVELTY');
+    const message=document.createElement('p');message.textContent=String(item.message||'');
+    card.append(title,message);host.append(card);
+   });
+  }catch(error){console.warn('NOVELTY approved suggestions:',error.message);}
  }
  async function loadPublicMedia(){
   try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
@@ -317,7 +330,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  };
  const mediaInput=$('#mediaUpload');
  if(mediaInput){mediaInput.disabled=true;const note=document.createElement('p');note.className='form-note';note.textContent='رفع الصور والفيديوهات المشتركة متوقف مؤقتاً حتى اعتماد مساحة تخزين مجانية موثوقة. لن نعرض نجاحاً وهمياً ولن نخزن ملفات كبيرة داخل المتصفح.';mediaInput.parentElement.append(note);}
- loadPublicProducts();loadPublicCategories();loadPublicMedia();
+ loadPublicProducts();loadPublicCategories();loadPublicMedia();loadApprovedSuggestions();
  api.request('/api/settings').then(data=>{settings={...settings,...data.settings};if(settings.whatsapp)$('#whatsappSetting').value=settings.whatsapp;if(settings.email)$('#emailSetting').value=settings.email;if(settings.delivery_fee!==undefined)$('#deliverySetting').value=settings.delivery_fee;}).catch(err=>console.warn('NOVELTY settings:',err.message));
  if(sessionStorage.getItem(tokenKey))loadAdmin();
 

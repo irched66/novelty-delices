@@ -153,6 +153,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.url||x.file_key,album_name:x.album_name||'عام',caption:x.caption||''}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
  }
  loadPublicProducts();loadPublicMedia();
+ api.request('/api/settings').then(data=>{settings={...settings,...(data.settings||{})};localStorage.setItem('noveltySettings',JSON.stringify(settings));}).catch(err=>console.warn('NOVELTY settings:',err.message));
 
 
  // Algeria local clock and privacy-preserving shared counters.

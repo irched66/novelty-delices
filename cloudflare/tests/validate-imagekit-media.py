@@ -63,3 +63,7 @@ assert 'WEBM' not in worker, "The error message must not advertise unsupported W
 assert 'SELECT id,file_key,media_type,album_name,caption,created_at FROM media' in worker
 assert "album_name:x.album_name||'عام'" in (root.parent / "app.js").read_text(encoding="utf-8")
 assert "caption.textContent=m.caption" in (root.parent / "app.js").read_text(encoding="utf-8")
+
+assert 'url:mediaUrl(url.origin,x.file_key)' in worker
+assert 'file_key:mediaUrl' not in worker
+assert 'url:x.url||x.file_key' in (root.parent / "app.js").read_text(encoding="utf-8")

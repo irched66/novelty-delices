@@ -73,38 +73,58 @@ function imageKitError(data, status) {
   const message=clean(data?.message||data?.help||("ImageKit upload failed (HTTP "+status+")"),300);
   return message;
 }
-// Parse ISO-BMFF movie headers (MP4/MOV) on the server. Browser metadata checks are only UX;
- // this parser is the enforcement point for the one-minute administrator upload limit.
-function readIsoBmffBox(view, offset, limit) {
-  if (offset + 8 > limit) return null;
+// Parse ISO-BMFF movie headers (MP4/MOV) on the server. Browser metadata checks are UX only.
+async function readIsoBmffFileBox(file, offset) {
+  const headerBytes=await file.slice(offset,Math.min(file.size,offset+16)).arrayBuffer();
+  if(headerBytes.byteLength<8) return null;
+  const view=new DataView(headerBytes);
+  const size32=view.getUint32(0);
+  let size=size32, header=8;
+  if(size32===1) {
+    if(headerBytes.byteLength<16) return null;
+    const extended=view.getBigUint64(8);
+    if(extended>BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    size=Number(extended); header=16;
+  } else if(size32===0) {
+    size=file.size-offset;
+  }
+  if(size<header || size>file.size-offset) return null;
+  return {type:String.fromCharCode(view.getUint8(4),view.getUint8(5),view.getUint8(6),view.getUint8(7)),start:offset,size,header,end:offset+size};
+}
+function readIsoBmffMemoryBox(view, offset, limit) {
+  if(offset+8>limit) return null;
   const size32=view.getUint32(offset);
   let size=size32, header=8;
-  if (size32===1) {
-    if (offset+16>limit) return null;
+  if(size32===1) {
+    if(offset+16>limit) return null;
     const extended=view.getBigUint64(offset+8);
-    if (extended>BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    if(extended>BigInt(Number.MAX_SAFE_INTEGER)) return null;
     size=Number(extended); header=16;
-  } else if (size32===0) {
+  } else if(size32===0) {
     size=limit-offset;
   }
-  if (size<header || size>limit-offset) return null;
+  if(size<header || size>limit-offset) return null;
   return {type:String.fromCharCode(view.getUint8(offset+4),view.getUint8(offset+5),view.getUint8(offset+6),view.getUint8(offset+7)),start:offset,size,header,end:offset+size};
 }
 async function validateIsoBmffVideoDuration(file) {
-  const bytes=await file.arrayBuffer();
-  const view=new DataView(bytes), limit=view.byteLength;
-  let offset=0, hasFtyp=false, moov=null;
-  while(offset<limit) {
-    const box=readIsoBmffBox(view,offset,limit);
+  let offset=0, hasFtyp=false, movieBytes=null;
+  while(offset<file.size) {
+    const box=await readIsoBmffFileBox(file,offset);
     if(!box) throw new Error("Invalid MP4/MOV container; video upload was rejected.");
     if(box.type==="ftyp") hasFtyp=true;
-    if(box.type==="moov") moov=box;
+    if(box.type==="moov") {
+      if(box.size>8*1024*1024) throw new Error("Video metadata is too large to verify safely.");
+      movieBytes=await file.slice(box.start,box.end).arrayBuffer();
+    }
     offset=box.end;
   }
-  if(!hasFtyp || !moov) throw new Error("MP4/MOV metadata is missing or unsupported; export a standard MP4/MOV file.");
-  let child=moov.start+moov.header;
-  while(child<moov.end) {
-    const box=readIsoBmffBox(view,child,moov.end);
+  if(!hasFtyp || !movieBytes) throw new Error("MP4/MOV metadata is missing or unsupported; export a standard MP4/MOV file.");
+  const view=new DataView(movieBytes), limit=view.byteLength;
+  const root=readIsoBmffMemoryBox(view,0,limit);
+  if(!root || root.type!=="moov" || root.end!==limit) throw new Error("Invalid MP4/MOV movie metadata.");
+  let child=root.start+root.header;
+  while(child<root.end) {
+    const box=readIsoBmffMemoryBox(view,child,root.end);
     if(!box) throw new Error("Invalid MP4/MOV metadata; video upload was rejected.");
     if(box.type==="mvhd") {
       const p=box.start+box.header;

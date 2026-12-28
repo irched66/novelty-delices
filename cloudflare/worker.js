@@ -542,7 +542,7 @@ async function route(request, env, origin) {
   }
   if (path === "/api/admin/products" && request.method === "GET") {
     const rows=await env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC").all();
-    return response({items:await attachPrices(rows.results)},200,origin);
+    return response({items:(await attachPrices(rows.results)).map(p=>({...p,category:p.category||"traditional"}))},200,origin);
   }
   if (path === "/api/admin/products" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid product",400,origin);
@@ -794,7 +794,11 @@ async function route(request, env, origin) {
     let parsedUrl; try { parsedUrl=new URL(key); } catch { return fail("A valid public media URL is required",400,origin); }
     if (!["http:","https:"].includes(parsedUrl.protocol)||!["image","video"].includes(type)) return fail("A public HTTP(S) URL and media_type image/video are required",400,origin);
     const mediaId=id(), albumName=clean(x.album_name,100)||"عام", caption=clean(x.caption,240);
-    await env.DB.prepare("INSERT INTO media(id,file_key,media_type,album_name,caption) VALUES(?,?,?,?,?)").bind(mediaId,key,type,albumName,caption||null).run();
+    const mediaColumns=await tableColumns("media");
+    if(mediaColumns.has("album_name")&&mediaColumns.has("caption"))
+      await env.DB.prepare("INSERT INTO media(id,file_key,media_type,album_name,caption) VALUES(?,?,?,?,?)").bind(mediaId,key,type,albumName,caption||null).run();
+    else
+      await env.DB.prepare("INSERT INTO media(id,file_key,media_type) VALUES(?,?,?)").bind(mediaId,key,type).run();
     return response({ok:true,id:mediaId},201,origin);
   }
   const mediaMatch=path.match(/^\/api\/admin\/media\/([\w-]+)$/);

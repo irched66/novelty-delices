@@ -633,6 +633,7 @@ async function route(request, env, origin) {
     const imageTypes={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}, videoTypes={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
     const isImage=!!imageTypes[file.type], isVideo=!!videoTypes[file.type];
     if (!isImage&&!isVideo) return fail("Supported formats: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV",415,origin);
+    if (path.endsWith("/uploads") && !isImage) return fail("Product cover images must be JPG, PNG, WEBP or GIF",415,origin);
     if (file.size>(isImage?10:50)*1024*1024) return fail(isImage?"Image limit is 10 MB":"Video limit is 50 MB",413,origin);
     if (path.endsWith("/media/upload") && mediaType!==(isImage?"image":"video")) return fail("Media type does not match the uploaded file",400,origin);
     const uploaded=await uploadToImageKit(file,env);
@@ -685,6 +686,21 @@ export default {
     if (requestOrigin && !isAllowedOrigin(requestOrigin)) return new Response("Origin not allowed",{status:403});
     const origin=requestOrigin || DEFAULT_ORIGIN;
     try { return await route(request,env,origin); }
-    catch (e) { console.error("NOVELTY DÉLICES Worker error", {path:new URL(request.url).pathname, message:String(e?.message||e)}); return response({error:"Server error",detail:undefined},500,origin); }
+    catch (e) {
+      const errorId=crypto.randomUUID(), path=new URL(request.url).pathname, message=String(e?.message||e||"Unknown error");
+      let authenticatedAdmin=false;
+      try {
+        const auth=request.headers.get("authorization")||"", token=auth.startsWith("Bearer ")?auth.slice(7):"";
+        const session=token&&env.SESSION_SECRET?await verify(token,env.SESSION_SECRET):null;
+        if(session?.sub && String(session.email||"").toLowerCase()===ADMIN_EMAIL){
+          const current=await env.DB.prepare("SELECT email,session_version FROM admins WHERE id=?").bind(session.sub).first();
+          authenticatedAdmin=!!current && String(current.email||"").toLowerCase()===ADMIN_EMAIL && Number(session.sv??0)===Number(current.session_version??0);
+        }
+      } catch (_) {}
+      console.error("NOVELTY DÉLICES Worker error", {errorId,path,message});
+      const payload={error:"Server error",error_id:errorId};
+      if(authenticatedAdmin) payload.detail=clean(message,300);
+      return response(payload,500,origin);
+    }
   }
 };

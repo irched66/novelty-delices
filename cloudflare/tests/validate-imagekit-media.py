@@ -48,3 +48,13 @@ assert "URL.revokeObjectURL(objectUrl)" in admin
 assert "وبمدة لا تتجاوز 60 ثانية" in admin
 
 print("ImageKit media wiring checks passed.")
+
+# Media albums add metadata only; existing media files and rows remain intact.
+assert 'album_name,caption' in worker
+assert 'form.get("album_name")' in worker
+assert 'form.get("caption")' in worker
+assert 'ALTER TABLE media ADD COLUMN album_name TEXT NOT NULL DEFAULT' in (root / "migrations/0004_add_media_albums.sql").read_text(encoding="utf-8")
+assert 'ALTER TABLE media ADD COLUMN caption TEXT' in (root / "migrations/0004_add_media_albums.sql").read_text(encoding="utf-8")
+assert 'اسم الألبوم' in admin and 'وصف الصورة أو الفيديو' in admin
+assert 'ألبوم: ' in admin
+assert 'WEBM' not in worker, "The error message must not advertise unsupported WEBM uploads"

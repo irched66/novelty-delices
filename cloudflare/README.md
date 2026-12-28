@@ -48,3 +48,13 @@ New shared uploads use the existing ImageKit account via the Worker-side `IMAGEK
 - Do not put either secret in GitHub, frontend JavaScript, or chat.
 - Restrict the Worker CORS origin to the exact production site before launch.
 
+
+
+## Visitor-content moderation and saved categories (migration 0004)
+
+- Existing media rows remain approved by the additive status column default, so current gallery content is preserved.
+- New media uploads and externally linked media are inserted as pending; the public GET /api/media endpoint returns only approved rows.
+- The administrator reviews media in the الصور والفيديو panel and changes state through PATCH /api/admin/media/:id/status.
+- Public suggestions are inserted as pending; they appear publicly only after approval. The admin queue supports approval, rejection and archiving.
+- Product categories live in product_categories. The original five categories are seeded, and new keys/names are stored in D1. Product create/update accepts only an active saved category.
+- Apply migration 0004_moderation_and_saved_categories.sql with the existing protected production migration workflow before deploying the updated Worker. Do not run a production migration from a Pages preview.

@@ -116,4 +116,14 @@ assert DB.execute(
     "SELECT sql FROM sqlite_master WHERE type='table' AND name='auth_recovery_codes'"
 ).fetchone()[0].find("code_hash") >= 0
 
+# Ad campaigns and visitor submissions are additive and moderation-gated.
+DB.execute("INSERT INTO ads(id,title_ar,body_ar,active) VALUES(?,?,?,1)", ("ad1","عرض تجريبي","نص العرض"))
+DB.execute("INSERT INTO visitor_submissions(id,customer_name,phone,title,description,image_url,image_file_id,status) VALUES(?,?,?,?,?,?,?,'pending')",
+           ("s1","زائر","0550000000","تحضيرة تجريبية","وصف","https://ik.imagekit.io/noveltydelices/test.jpg","ik-test"))
+assert DB.execute("SELECT active FROM ads WHERE id='ad1'").fetchone()[0] == 1
+assert DB.execute("SELECT status FROM visitor_submissions WHERE id='s1'").fetchone()[0] == "pending"
+DB.execute("UPDATE visitor_submissions SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id='s1'")
+assert DB.execute("SELECT COUNT(*) FROM visitor_submissions WHERE status='approved'").fetchone()[0] == 1
+assert DB.execute("SELECT COUNT(*) FROM visitor_submission_limits").fetchone()[0] == 0
+
 print("D1 migration smoke test passed.")

@@ -52,7 +52,7 @@
 
 /* NOVA dancing assistant */
 .nova-widget{position:fixed;z-index:45;inset-inline-end:18px;bottom:18px;font-family:'IBM Plex Sans Arabic','DM Sans',sans-serif}
-.nova-launcher{position:relative;border:1px solid #b99354;background:#fffaf2;border-radius:80px;padding:6px 14px 6px 7px;display:flex;align-items:center;gap:9px;box-shadow:0 8px 28px #3f102033;cursor:pointer;color:#641c31;min-height:66px}
+.nova-launcher{position:relative;border:1px solid #b99354;background:#fffaf2;border-radius:80px;padding:6px 14px 6px 7px;display:flex;align-items:center;gap:9px;box-shadow:0 8px 28px #3f102033;cursor:pointer;color:#641c31;min-height:66px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .nova-launcher img{width:56px;height:56px;object-fit:contain;animation:novaDance 1.8s ease-in-out infinite;transform-origin:50% 85%}
 .nova-launcher-label{font-weight:700;font-size:12px;white-space:nowrap}.nova-sparkle{color:#b99354;font-size:20px}
 .nova-online-dot{position:absolute;top:7px;inset-inline-start:9px;width:10px;height:10px;background:#36a56c;border:2px solid #fff;border-radius:50%}

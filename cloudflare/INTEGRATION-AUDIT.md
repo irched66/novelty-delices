@@ -12,6 +12,8 @@ Audit target: `fix/media-video-duration-limit`
 - ImageKit uploads in the isolated `/novelty-delices/media` folder; Worker secret stays server-side.
 - Server-side MP4/MOV duration enforcement (maximum 60 seconds); upload limit 50 MB for video and 10 MB for images.
 - Media album name and caption metadata; existing media rows receive the default album after migration 0004.
+- Public ad campaign manager with optional image/link and start/end scheduling; only active in-window ads are public.
+- Visitor preparation submission form with image upload, hashed-IP rate limiting, pending moderation and approved-only public display.
 - Media deletion disabled to avoid accidental loss.
 - Admin session verification and one-time email-code setup/recovery; only `irched2521@gmail.com` is accepted.
 - Read-only Pages previews; preview deployments cannot write orders, reviews, analytics or admin data.

@@ -17,7 +17,11 @@ assert 'if (!publicRead && !mediaRead) return fail(' in worker
 # The storefront also hides admin tools and blocks all writes in branch previews.
 assert "const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev')" in app
 assert "if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews'].includes(path)))" in app
-assert "if(adminDrawer && !PREVIEW_HOST)" in app
+assert "if(adminDrawer && !PREVIEW_HOST)" not in app
+index = (ROOT / "index.html").read_text(encoding="utf-8")
+assert 'id="adminOverlay"' not in index
+assert 'href="/admin-login.html" id="adminOpen"' in index
+assert "noveltyAdminBootstrap" not in app
 assert "if(!PREVIEW_HOST){refreshAnalytics();recordVisit();}" in app
 assert "id==='orderForm'||id==='publicReviewForm'" in app
 
@@ -44,4 +48,4 @@ assert "post('forgot-password'" in login and "post('reset-password'" in login
 assert "result.notificationSent" in login
 assert "secret:f.get('secret')" not in login
 
-print("Preview isolation checks passed: previews are read-only; admin reset is manual; secure admin login is separated.")
+print("Preview isolation checks passed: previews are read-only; the public site routes to the dedicated secure admin login; admin reset is manual.")

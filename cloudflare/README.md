@@ -1,50 +1,63 @@
-# NOVELTY DÉLICES Cloudflare API
+# NOVELTY DÉLICES — Cloudflare API
 
-This folder contains the shared Cloudflare Worker backend and D1 migrations used by the NOVELTY DÉLICES storefront on `main`. Storefront changes publish through the Pages connection; Worker and D1 production changes remain gated by the guarded deployment workflow and explicit approval.
+This directory contains the Worker and additive D1 migrations for NOVELTY DÉLICES. All changes in the current repair branch are isolated from the live Pages site and live Worker until the owner approves a rollout.
 
-## Existing D1 binding
+## D1 database
 - Binding: `DB`
 - Database: `novelty-delices`
 - Database ID: `05f6ea8d-6b22-425d-85f1-66dd201ba609`
 
-## Database migrations (additive)
+Review every SQL file in `migrations/` before deployment. The migrations add price/order support, categories, analytics, password-recovery fields and media album metadata. They must be tested against a copy of the current schema first. Never run them against another ANRSH or unrelated database. No migration is applied to live D1 by work on this branch.
 
-Review all files in `migrations/` before deployment. They create price tiers, product variants, order line items, the product category, and isolated analytics tables. The analytics tables deliberately use the new names `novelty_analytics_visits` and `novelty_analytics_downloads`; the legacy `site_visits_daily` and `site_downloads` tables are preserved untouched. No migration drops existing products, orders, admins, media, reviews, settings, or legacy counters. Apply only to the verified `novelty-delices` D1 database with `npx wrangler d1 migrations apply novelty-delices --remote`. Confirm the database name and ID in Cloudflare before applying. Never apply these migrations to another ANRSH or unrelated database.
+## Worker configuration
 
-## Deploy
-1. In Cloudflare Dashboard, open **Workers & Pages** → **Create** → **Worker**.
-2. Name it `novelty-delices-api`.
-3. Deploy once, then open **Edit code** and paste `worker.js` (or connect this repository with the Worker build configuration using this folder).
-4. In Worker **Settings → Bindings**, add D1 database binding:
-   - Variable name: `DB`
-   - Database: `novelty-delices`
-5. In **Settings → Variables and Secrets**, add secrets:
-   - `BOOTSTRAP_SECRET`: a one-time setup secret of at least 20 characters; keep it private.
-   - `SESSION_SECRET`: a different random secret of at least 32 characters.
-6. Deploy again. Test `/api/health`; it should return `ok: true` and `adminCount: 0` on a fresh database.
-7. In the website admin drawer, create the first account using the one-time setup secret, the password, and its confirmation. The only permitted administrator email is `irched2521@gmail.com`; use a password of 12–128 characters.
-8. For email recovery, create a Resend account and verify a sender domain/address. Add GitHub Actions repository secrets `CLOUDFLARE_RESEND_API_KEY` and `CLOUDFLARE_RESEND_FROM_EMAIL` (the latter must be a sender approved by Resend, for example `NOVELTY DÉLICES <security@your-verified-domain>`). Re-run the guarded Worker deployment to install them as Worker secrets. Until these are configured, password recovery intentionally reports that email delivery is not configured; login and authenticated password change remain available.
-9. After the first admin is created, bootstrap automatically closes.
+Required bindings and secrets for the current implementation:
 
-## API
-- Public: `GET /api/health`, `GET /api/products`, `GET /api/settings`, `GET /api/reviews`, `GET /api/analytics`
-- Privacy-preserving analytics: `POST /api/analytics/visit` stores a random browser UUID and Algeria-local date; `POST /api/analytics/download` records only confirmed PWA installation events.
-- Public writes: `POST /api/orders`, `POST /api/reviews` (reviews remain pending)
-- Admin setup: `POST /api/auth/bootstrap` is one-time only, accepts only `irched2521@gmail.com`, and requires matching password + confirmation (12–128 characters).
-- Admin bearer token: `POST /api/auth/login`; password change: `POST /api/auth/change-password` (current password + matching new password confirmation).
-- Password recovery: `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`; a 6-digit code expires after 10 minutes, is single-use, and is limited to five attempts.
-- Admin products: `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id` (the storefront admin supports create, edit, and soft-archive)
-- Admin orders: `GET /api/admin/orders`, `PATCH /api/admin/orders/:id`
-- Admin reviews: `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id`
-- Admin settings: `PUT /api/admin/settings`
-- Admin media: `GET/POST /api/admin/media`, `POST /api/admin/media/upload`, `POST /api/admin/uploads`, `DELETE /api/admin/media/:id`
-- Shared media delivery: `GET/HEAD /media/:key`
+- D1 binding `DB` → database `novelty-delices`.
+- `SESSION_SECRET` — Worker secret, at least 32 characters.
+- `IMAGEKIT_PRIVATE_KEY` — Worker secret used only server-side for new uploads.
+- `IMAGEKIT_URL_ENDPOINT` — HTTPS ImageKit endpoint; current configured value is `https://ik.imagekit.io/noveltydelices`.
+- `MAILER_WEBHOOK_URL` and `MAILER_WEBHOOK_KEY` — required for one-time administrator verification and password recovery through the NOVELTY DELICES MAILER webhook.
 
-New shared uploads use the existing ImageKit account via the Worker-side `IMAGEKIT_PRIVATE_KEY` secret and the `IMAGEKIT_URL_ENDPOINT` variable. Files are placed only in `/novelty-delices/media`, keeping this project separate from other folders in the shared ImageKit account. D1 stores the ImageKit file ID and URL inside the existing `media.file_key` field; no D1 schema migration is needed. Admins can upload JPG/PNG/WEBP/GIF images up to 10 MB and MP4/WEBM/MOV videos up to 50 MB. ImageKit serves the CDN URLs; deletion removes the exact uploaded file by its ImageKit file ID. External URLs are never deleted from their original hosts. Legacy R2 keys are retained and are not silently removed.
+Do not put secret values in GitHub source, browser code, screenshots, or chat. Do not replace or modify the separate ANRSH ImageKit endpoint.
 
-## Important
-- The integrated frontend on this branch uses the Worker for shared products, orders, settings, media metadata, and analytics. The live production website remains on `main` until the PR is merged and deployment is explicitly approved.
-- Do not change or delete any existing D1 tables.
-- Do not put either secret in GitHub, frontend JavaScript, or chat.
-- Restrict the Worker CORS origin to the exact production site before launch.
+New binary uploads go to the NOVELTY folder `/novelty-delices/media` in ImageKit. Images are limited to 10 MB. Videos are limited to 50 MB, MP4 or MOV, and no more than 60 seconds; duration is checked on the server. New uploads do not require R2. Legacy media rows that contain old R2 object keys still require the old `MEDIA_BUCKET` binding for delivery; do not delete or rewrite those records during migration.
 
+## Administrator access
+
+The only authorized administrator address is `irched2521@gmail.com`. The login page checks `/api/health`; the one-time setup page is shown only when no administrator exists. After the first administrator is created, bootstrap closes and normal use is email/password login.
+
+Passwords are required and must match their confirmation. The current Worker does not impose a minimum or maximum character count. Passwords are salted and derived with PBKDF2-HMAC-SHA256 (100,000 iterations); they are never stored as plaintext. Do not add an arbitrary length rule without the owner's approval.
+
+Recovery uses a six-digit email code, expires after 10 minutes, and is limited to five verification attempts. Both setup and recovery need the MAILER webhook settings above. A missing mailer configuration means email recovery cannot work even if login works.
+
+## API surface
+
+Public:
+- `GET /api/health`, `GET /api/products`, `GET /api/media`, `GET /api/settings`, `GET /api/reviews`, `GET /api/analytics`
+- `POST /api/orders`, `POST /api/reviews`
+- `POST /api/analytics/visit`, `POST /api/analytics/download`
+
+Administrator (Bearer session required):
+- `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id` (DELETE is a soft archive of the product)
+- `GET /api/admin/orders`, `PATCH /api/admin/orders/:id`
+- `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id`
+- `PUT /api/admin/settings`
+- `GET/POST /api/admin/media`, `POST /api/admin/media/upload`, `POST /api/admin/uploads`
+
+Media record deletion is intentionally disabled (HTTP 405) to protect stored files and metadata. Do not describe it as available until a safe archive/retention flow is implemented.
+
+## Current known gaps
+
+The current admin interface does not yet provide a complete ad-campaign manager or a moderated visitor-preparation submission workflow with photo attachments. These must be implemented and tested before describing the platform as feature-complete. Live ImageKit upload, mail delivery, D1 migration and end-to-end checkout have not been verified from this branch.
+
+## Safe release checklist
+
+1. Verify the Worker name, D1 binding and database ID in Cloudflare.
+2. Confirm all required secrets/variables by name only; never reveal their values.
+3. Back up the live D1 database and inspect existing media references.
+4. Apply additive migrations to a staging copy first; verify product prices, orders, admins, reviews, settings, counters and media remain intact.
+5. Test admin login, one-time setup only if no admin exists, and email recovery using the owner's mailer.
+6. Test ImageKit upload/playback using non-production media.
+7. Test products with each price tier, checkout, order moderation, review moderation and mobile layouts.
+8. Obtain explicit owner approval before any production migration, Worker deploy, Pages publish or merge.

@@ -465,3 +465,8 @@ footer .footer-brand span,footer p{color:#aebdcc}
 .nova-launcher:active{cursor:grabbing}
 .nova-launcher img,.nova-launcher span{pointer-events:none}
 @media(max-width:600px){.suggestion-form{grid-template-columns:1fr}.suggestion-form .wide{grid-column:auto}}
+
+.approved-suggestion-list{max-width:1100px;margin:18px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.approved-suggestion-card{padding:16px;border:1px solid #d8c7a5;border-radius:14px;background:#fffdf8;color:#24384a}
+.approved-suggestion-card strong{color:#17324d}
+.approved-suggestion-card p{margin:8px 0 0;line-height:1.8;color:#34495b}

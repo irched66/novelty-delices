@@ -562,3 +562,33 @@ textarea::placeholder {
   user-select: none !important;
   -webkit-touch-callout: none;
 }
+
+
+/* Android/WebView final override: readable entered text, including autofill. */
+html body input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html body textarea,
+html body select,
+html body #novaWidget .nova-compose input {
+  color: #18212b !important;
+  -webkit-text-fill-color: #18212b !important;
+  caret-color: #18212b !important;
+  background-color: #ffffff !important;
+  opacity: 1 !important;
+  color-scheme: light !important;
+}
+html body input:-webkit-autofill,
+html body input:-webkit-autofill:hover,
+html body input:-webkit-autofill:focus,
+html body #novaWidget .nova-compose input:-webkit-autofill {
+  -webkit-text-fill-color: #18212b !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  caret-color: #18212b !important;
+}
+html body input::placeholder,
+html body textarea::placeholder {
+  color: #586575 !important;
+  -webkit-text-fill-color: #586575 !important;
+  opacity: 1 !important;
+}
+.nova-widget { position: fixed !important; z-index: 9999 !important; }
+.nova-launcher { touch-action: none !important; pointer-events: auto !important; }

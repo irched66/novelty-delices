@@ -23,3 +23,13 @@ assert 'if (!password) return fail("Password is required"' in worker
 assert "password.length <" not in worker and "password.length >" not in worker
 
 print("Secure admin entry checks passed.")
+
+# No deleted legacy admin DOM controls may be accessed during storefront startup.
+assert "$('#adminOpen').onclick" not in app
+assert "$('#adminOverlay')" not in app
+assert "$('#productForm')" not in app
+assert "$('#mediaUpload')" not in app
+assert "$('#saveSettings')" not in app
+assert "$('#whatsappSetting')" not in app
+assert "loadAdmin()" not in app
+assert 'href="/admin-login.html" id="adminOpen"' in index

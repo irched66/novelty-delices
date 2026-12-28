@@ -530,3 +530,35 @@ body{line-height:1.8;-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .nova-message{font-size:15px}
  .nova-disclaimer{font-size:11px}
 }
+
+
+/* Final mobile input visibility guard: keep typed text readable on Android
+   browsers, including autofill and the NOVA composer. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea,
+select {
+  color: #20242b !important;
+  -webkit-text-fill-color: #20242b !important;
+  caret-color: #20242b !important;
+  opacity: 1 !important;
+  color-scheme: light;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #596273 !important;
+  -webkit-text-fill-color: #596273 !important;
+  opacity: 1 !important;
+}
+.nova-compose input {
+  color: #20242b !important;
+  -webkit-text-fill-color: #20242b !important;
+  background: #fff !important;
+  caret-color: #20242b !important;
+}
+.nova-widget { touch-action: auto; }
+.nova-launcher {
+  touch-action: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none;
+}

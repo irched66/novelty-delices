@@ -494,7 +494,7 @@ async function route(request, env, origin) {
       if (!byId.has(row.product_id)) byId.set(row.product_id,{});
       byId.get(row.product_id)[row.price_type] = row.price;
     }
-    return rows.map(p=>({...p,...(byId.get(p.id)||{})}));
+    return rows.map(p=>{const prices=byId.get(p.id)||{};return {...p,...prices,piece:prices.piece??p.price??null};});
   };
   const priceStatements = (productId,x) => {
     const values=priceTypes.filter(k=>x[k]!==""&&x[k]!==null&&x[k]!==undefined).map(k=>[k,Number(x[k])]);

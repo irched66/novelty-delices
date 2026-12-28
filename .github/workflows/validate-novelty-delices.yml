@@ -62,5 +62,7 @@ jobs:
         run: python cloudflare/tests/validate-preview-isolation.py
       - name: Validate ImageKit media configuration
         run: python cloudflare/tests/validate-imagekit-media.py
+      - name: Verify secure admin entry has no legacy bootstrap drawer
+        run: python cloudflare/tests/validate-admin-entry.py
       - name: Test server-side video duration enforcement
         run: node cloudflare/tests/validate-video-duration.mjs

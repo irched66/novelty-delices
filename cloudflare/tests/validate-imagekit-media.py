@@ -23,6 +23,19 @@ assert 'value.startsWith("https://")' in worker, "Existing external HTTPS media 
 assert "env.MEDIA_BUCKET.put" not in worker, "New uploads must not write to R2"
 assert "env.MEDIA_BUCKET.delete(item.file_key)" in worker, "Legacy R2 references must only be deleted if their binding is present"
 
+# Enforce the one-minute limit on the API, not only in the browser.
+assert "async function validateIsoBmffVideoDuration(file)" in worker
+assert "if (isVideo) await validateIsoBmffVideoDuration(file);" in worker
+assert 'videoTypes={"video/mp4":"mp4","video/quicktime":"mov"}' in worker
+assert "Video duration must not exceed 60 seconds." in worker
+assert "Video duration could not be verified; upload rejected." in worker
+assert 'video/mp4,video/quicktime' in admin
+assert "video/webm" not in admin
+# Media deletion must not remove ImageKit files or D1 records until a safe archive flow exists.
+assert 'Media deletion is disabled to protect stored files.' in worker
+assert 'DELETE FROM media WHERE id=?' not in worker
+assert 'data-media=' not in admin
+
 # Administrator video uploads must reject files longer than one minute before network upload.
 assert "async function validateVideoDuration(file)" in admin
 assert "if(duration>60)" in admin

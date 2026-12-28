@@ -174,17 +174,6 @@ async function uploadToImageKit(file, env) {
   if(!result.ok || !data?.fileId || !data?.url) throw new Error(imageKitError(data,result.status));
   return {fileId:String(data.fileId),url:String(data.url)};
 }
-async function deleteFromImageKit(fileId, env) {
-  const result=await fetch("https://api.imagekit.io/v1/files/"+encodeURIComponent(fileId),{
-    method:"DELETE",headers:{authorization:imageKitAuth(env)}
-  });
-  if(result.status===404) return true;
-  if(!result.ok) {
-    const data=await result.json().catch(()=>null);
-    throw new Error(clean(data?.message||("ImageKit delete failed (HTTP "+result.status+")"),300));
-  }
-  return true;
-}
 async function requireAdmin(request, env) {
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";

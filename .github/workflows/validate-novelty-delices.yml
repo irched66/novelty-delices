@@ -60,5 +60,7 @@ jobs:
         run: python cloudflare/tests/validate-admin-reset.py
       - name: Verify Pages preview isolation
         run: python cloudflare/tests/validate-preview-isolation.py
+      - name: Verify storefront and administrator remain separated
+        run: python cloudflare/tests/validate-storefront-admin-separation.py
       - name: Validate ImageKit media configuration
         run: python cloudflare/tests/validate-imagekit-media.py

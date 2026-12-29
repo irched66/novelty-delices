@@ -23,3 +23,10 @@ assert "env.MEDIA_BUCKET.put" not in worker, "New uploads must not write to R2"
 assert "env.MEDIA_BUCKET.delete(item.file_key)" in worker, "Legacy R2 references must only be deleted if their binding is present"
 
 print("ImageKit media wiring checks passed.")
+
+observability = config.get("observability", {})
+assert observability.get("enabled") is True, "Worker observability must be enabled in source control"
+logs = observability.get("logs", {})
+assert logs.get("enabled") is True and logs.get("invocation_logs") is True and logs.get("persist") is True, (
+    "Worker invocation logs must be enabled and persisted for diagnostics"
+)

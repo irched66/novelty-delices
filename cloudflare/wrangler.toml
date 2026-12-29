@@ -12,3 +12,11 @@ migrations_dir = "migrations"
 
 [vars]
 IMAGEKIT_URL_ENDPOINT = "https://ik.imagekit.io/noveltydelices"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true

@@ -70,8 +70,8 @@ function imageKitAuth(env) {
   return "Basic "+btoa(env.IMAGEKIT_PRIVATE_KEY+":");
 }
 function imageKitError(data, status) {
-  const message=clean(data?.message||data?.help||("ImageKit upload failed (HTTP "+status+")"),300);
-  return message;
+  const message=clean(data?.message||data?.help||"ImageKit upload failed",300);
+  return "ImageKit HTTP "+status+": "+message;
 }
 async function uploadToImageKit(file, env) {
   if (!env.IMAGEKIT_PRIVATE_KEY || !env.IMAGEKIT_URL_ENDPOINT)

@@ -394,6 +394,31 @@ async function route(request, env, origin) {
   if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
 
 
+  // Safe, read-only ImageKit credential diagnostic. Requires an authenticated admin session.
+  if (path === "/api/admin/imagekit/auth-check" && request.method === "GET") {
+    if (!env.IMAGEKIT_PRIVATE_KEY) return response({ok:false,configured:false,message:"IMAGEKIT_PRIVATE_KEY is missing"},503,origin);
+    let result;
+    try {
+      result = await fetch("https://api.imagekit.io/v1/files?limit=1", {
+        method:"GET",
+        headers:{authorization:imageKitAuth(env),accept:"application/json"}
+      });
+    } catch (_) {
+      return response({ok:false,configured:true,reachable:false,message:"Could not reach ImageKit API"},502,origin);
+    }
+    const requestId = clean(result.headers.get("x-ik-requestId") || "",120) || null;
+    const data = await result.json().catch(()=>null);
+    if (result.ok) {
+      return response({ok:true,configured:true,authenticated:true,httpStatus:result.status,requestId,message:"ImageKit accepted the private API key."},200,origin);
+    }
+    const upstreamMessage = clean(data?.message || data?.help || "ImageKit API rejected the request",240);
+    return response({
+      ok:false,configured:true,authenticated:false,httpStatus:result.status,requestId,
+      message:upstreamMessage,
+      diagnosis:result.status===401?"invalid_or_missing_private_key":result.status===403?"imagekit_forbidden_check_key_expiry_account_status_and_upload_limits":"imagekit_api_error"
+    },200,origin);
+  }
+
   if (path === "/api/analytics" && request.method === "GET") {
     const visitors = await env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS total_visitors FROM novelty_analytics_visits").first();
     const downloads = await env.DB.prepare("SELECT COUNT(*) AS total_downloads FROM novelty_analytics_downloads").first();

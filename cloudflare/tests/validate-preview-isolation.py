@@ -23,9 +23,9 @@ assert "UPDATE product_categories SET active=? WHERE id=?" in worker
 
 
 # The storefront also hides admin tools and blocks all writes in branch previews.
-assert "const PREVIEW_HOST=location.hostname.toLowerCase().endsWith('.novelty-delices.pages.dev')" in app
+assert "const PREVIEW_HOST=host!=='novelty-delices.pages.dev' && host.endsWith('.novelty-delices.pages.dev')" in app
 assert "if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories','/api/suggestions'].includes(path)))" in app
-assert "if(adminDrawer && !PREVIEW_HOST)" in app
+assert "adminDrawer" not in app, "The public storefront must not contain an embedded administrator runtime"
 assert "if(!PREVIEW_HOST){refreshAnalytics();recordVisit();}" in app
 assert "id==='orderForm'||id==='publicReviewForm'||id==='publicSuggestionForm'" in app
 
@@ -46,7 +46,9 @@ assert 'path === "/api/auth/forgot-password"' in worker
 assert 'path === "/api/auth/reset-password"' in worker
 assert "notificationSent" in worker
 assert "تم تغيير كلمة مرور المشرف" in worker
-assert "if(Number(health.adminCount)===0)" in login
+assert "if(Number(health.adminCount)===0){message('حساب المشرف غير مهيأ على الخادم." in login
+assert "location.replace('/setup.html')" not in login
+assert not (ROOT / "setup.html").exists(), "The obsolete first-admin setup page must not be shipped"
 assert 'value="irched2521@gmail.com" readonly' in login
 assert "post('forgot-password'" in login and "post('reset-password'" in login
 assert "result.notificationSent" in login

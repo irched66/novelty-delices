@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: novelty-delices-worker-deploy
+  group: novelty-delices-cloudflare-production
   cancel-in-progress: false
 
 jobs:
@@ -43,6 +43,7 @@ jobs:
       - name: Verify preview isolation, migrations, and administrator reset safeguards
         run: |
           python tests/validate-preview-isolation.py
+          python tests/validate-storefront-admin-separation.py
           python tests/validate-admin-reset.py
           python tests/validate-migrations.py
       - name: Verify Cloudflare and deployment secret values

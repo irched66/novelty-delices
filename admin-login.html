@@ -71,7 +71,7 @@ button.secondary{background:#102b47;color:#f6e8ca;border:1px solid #8aa9bc}
    const response=await fetch('https://novelty-delices-api.irched2521.workers.dev/api/health',{cache:'no-store'});
    if(!response.ok)throw new Error('تعذر التحقق من حالة حساب الإدارة.');
    const health=await response.json();
-   if(Number(health.adminCount)===0){location.replace('/setup.html');return;}
+   if(Number(health.adminCount)===0){message('حساب المشرف غير مهيأ على الخادم. لا توجد صفحة إعداد ذاتي؛ يرجى مراجعة مسؤول المنصة.');return;}
   }catch(error){
    message('تعذر الاتصال بخدمة الإدارة للتحقق من الحساب. أعد تحميل الصفحة بعد قليل.');
   }

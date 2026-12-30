@@ -161,7 +161,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
  const api={
   async request(path,options={}){
    const method=String(options.method||'GET').toUpperCase();
-   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories','/api/suggestions'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
+   if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories','/api/suggestions','/api/ads'].includes(path)))throw new Error('هذه معاينة للقراءة فقط.');
    const isForm=typeof FormData!=='undefined' && options.body instanceof FormData;
    const headers={...(isForm?{}:{'content-type':'application/json'}),...(options.headers||{})};
    let res;

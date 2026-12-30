@@ -58,9 +58,9 @@ async function body(request) { try { return await request.json(); } catch { retu
 function clean(value, max=500) { return String(value ?? "").trim().slice(0,max); }
 function mediaUrl(origin, fileKey) {
   const value=String(fileKey||"");
-  if (value.startsWith("ikfile:")) {
+  if (value.startsWith("ikfile:") || value.startsWith("cldfile:")) {
     const split=value.indexOf("|");
-    if (split>7) return value.slice(split+1);
+    if (split>value.indexOf(":")+1) return value.slice(split+1);
   }
   if (value.startsWith("https://") || value.startsWith("http://")) return value;
   return origin + "/media/" + value.split("/").map(encodeURIComponent).join("/");
@@ -73,6 +73,45 @@ function imageKitAuth(env) {
 function imageKitError(data, status) {
   const message=clean(data?.message||data?.help||"ImageKit upload failed",300);
   return "ImageKit HTTP "+status+": "+message;
+}
+function cloudinaryHex(bytes) {
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function cloudinarySignature(params, secret) {
+  const canonical=Object.keys(params).filter(k=>params[k]!==undefined&&params[k]!==null&&params[k]!=="")
+    .sort().map(k=>k+"="+params[k]).join("&");
+  const digest=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(canonical+secret));
+  return cloudinaryHex(digest);
+}
+async function cloudinaryUploadAuth(env, resourceType, folder) {
+  const cloudName=String(env.CLOUDINARY_CLOUD_NAME||"").trim();
+  const apiKey=String(env.CLOUDINARY_API_KEY||"").trim();
+  const apiSecret=String(env.CLOUDINARY_API_SECRET||"").trim();
+  if(!cloudName||!apiKey||!apiSecret) throw new Error("Cloudinary is not configured: set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.");
+  if(!/^[a-z0-9-]{2,80}$/i.test(cloudName)) throw new Error("CLOUDINARY_CLOUD_NAME is invalid");
+  if(!["image","video"].includes(resourceType)) throw new Error("Unsupported Cloudinary resource type");
+  if(!["novelty-delices/products","novelty-delices/media"].includes(folder)) throw new Error("Invalid Cloudinary upload folder");
+  const timestamp=Math.floor(Date.now()/1000);
+  const signature=await cloudinarySignature({folder,timestamp},apiSecret);
+  return {cloudName,apiKey,timestamp,folder,signature,resourceType};
+}
+async function deleteFromCloudinary(resourceType, publicId, env) {
+  const cloudName=String(env.CLOUDINARY_CLOUD_NAME||"").trim();
+  const apiKey=String(env.CLOUDINARY_API_KEY||"").trim();
+  const apiSecret=String(env.CLOUDINARY_API_SECRET||"").trim();
+  if(!cloudName||!apiKey||!apiSecret) throw new Error("Cloudinary credentials are not configured; media record was kept.");
+  if(!["image","video"].includes(resourceType)||!publicId.startsWith("novelty-delices/"))
+    throw new Error("Stored Cloudinary reference is invalid; media record was kept.");
+  const timestamp=Math.floor(Date.now()/1000);
+  const signature=await cloudinarySignature({public_id:publicId,timestamp},apiSecret);
+  const form=new FormData();
+  form.set("api_key",apiKey); form.set("public_id",publicId);
+  form.set("timestamp",String(timestamp)); form.set("signature",signature);
+  const result=await fetch("https://api.cloudinary.com/v1_1/"+encodeURIComponent(cloudName)+"/"+resourceType+"/destroy",{method:"POST",body:form});
+  const data=await result.json().catch(()=>null);
+  if(!result.ok || !["ok","not found"].includes(String(data?.result||"").toLowerCase()))
+    throw new Error(clean(data?.error?.message||("Cloudinary delete failed (HTTP "+result.status+")"),300));
+  return true;
 }
 async function imageKitUploadAuth(env) {
   const privateKey=String(env.IMAGEKIT_PRIVATE_KEY||"").trim();
@@ -440,6 +479,21 @@ async function route(request, env, origin) {
     },200,origin);
   }
 
+  if (path === "/api/admin/cloudinary/config-check" && request.method === "GET") {
+    const configured=!!(env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY&&env.CLOUDINARY_API_SECRET);
+    return response({ok:configured,configured,cloudName:clean(env.CLOUDINARY_CLOUD_NAME,80),message:configured?"Cloudinary configuration is present.":"Add the three Cloudinary settings to the Production Worker."},configured?200:503,origin);
+  }
+  if (path === "/api/admin/cloudinary/upload-auth" && request.method === "GET") {
+    try {
+      const resourceType=url.searchParams.get("resource_type")==="video"?"video":"image";
+      const requestedFolder=url.searchParams.get("folder")==="products"?"novelty-delices/products":"novelty-delices/media";
+      const credentials=await cloudinaryUploadAuth(env,resourceType,requestedFolder);
+      return response({ok:true,...credentials},200,origin);
+    } catch(error) {
+      return fail(clean(error?.message||"Cloudinary upload authentication is unavailable",240),503,origin);
+    }
+  }
+
   if (path === "/api/analytics" && request.method === "GET") {
     const visitors = await env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS total_visitors FROM novelty_analytics_visits").first();
     const downloads = await env.DB.prepare("SELECT COUNT(*) AS total_downloads FROM novelty_analytics_downloads").first();
@@ -705,12 +759,17 @@ async function route(request, env, origin) {
     const x=await body(request);
     const fileId=clean(x?.file_id,200), mediaType=clean(x?.media_type,10);
     let parsed;
-    try { parsed=new URL(String(x?.url||"")); } catch { return fail("ImageKit returned an invalid media URL",400,origin); }
-    if (!fileId || !["image","video"].includes(mediaType) || parsed.protocol!=="https:" ||
-        parsed.hostname.toLowerCase()!=="ik.imagekit.io" || !parsed.pathname.startsWith("/noveltydelices/")) {
-      return fail("A valid NOVELTY ImageKit file ID, URL and media type are required",400,origin);
+    try { parsed=new URL(String(x?.url||"")); } catch { return fail("Cloudinary returned an invalid media URL",400,origin); }
+    const cloudName=String(env.CLOUDINARY_CLOUD_NAME||"").trim().toLowerCase();
+    const cloudinaryHost=parsed.hostname.toLowerCase()==="res.cloudinary.com";
+    const cloudinaryPath=parsed.pathname.includes("/"+cloudName+"/") && parsed.pathname.includes("/novelty-delices/");
+    const fileParts=fileId.split(":");
+    const resourceType=fileParts.shift(), publicId=fileParts.join(":");
+    if (!publicId || !["image","video"].includes(resourceType) || resourceType!==mediaType ||
+        parsed.protocol!=="https:" || !cloudinaryHost || !cloudinaryPath) {
+      return fail("A valid NOVELTY Cloudinary file ID, URL and media type are required",400,origin);
     }
-    const mediaId=id(), storageRef="ikfile:"+fileId+"|"+parsed.href;
+    const mediaId=id(), storageRef="cldfile:"+resourceType+":"+publicId+"|"+parsed.href;
     await env.DB.prepare("INSERT INTO media(id,file_key,media_type,status) VALUES(?,?,?,'pending')").bind(mediaId,storageRef,mediaType).run();
     return response({ok:true,id:mediaId,status:"pending",url:parsed.href},201,origin);
   }
@@ -731,6 +790,11 @@ async function route(request, env, origin) {
       const split=item.file_key.indexOf("|"), fileId=split>7?item.file_key.slice(7,split):"";
       if(!fileId) return fail("Stored ImageKit reference is invalid; media record was kept",500,origin);
       await deleteFromImageKit(fileId,env);
+    } else if(item?.file_key?.startsWith("cldfile:")){
+      const split=item.file_key.indexOf("|"), stored=split>0?item.file_key.slice(8,split):"";
+      const separator=stored.indexOf(":"), resourceType=separator>0?stored.slice(0,separator):"", publicId=separator>0?stored.slice(separator+1):"";
+      if(!publicId) return fail("Stored Cloudinary reference is invalid; media record was kept",500,origin);
+      await deleteFromCloudinary(resourceType,publicId,env);
     } else if(item && !item.file_key.startsWith("https://") && !item.file_key.startsWith("http://")){
       if(!env.MEDIA_BUCKET) return fail("This is a legacy R2 file. Its storage binding is not configured, so the record was kept.",503,origin);
       await env.MEDIA_BUCKET.delete(item.file_key);

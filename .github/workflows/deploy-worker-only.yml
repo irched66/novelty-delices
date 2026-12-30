@@ -64,24 +64,31 @@ jobs:
         run: |
           npx wrangler secret list --format json > /tmp/worker-secrets.json
           node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); if(!x.some(v=>v.name==="IMAGEKIT_PRIVATE_KEY")) { console.error("Missing existing Worker secret IMAGEKIT_PRIVATE_KEY"); process.exit(1); } console.log("Existing ImageKit private key secret is present; value not displayed.");'
-      - name: Configure Worker authentication and Gmail recovery secrets
+      - name: Apply safe additive D1 migrations required by authentication
+        run: npx wrangler d1 migrations apply novelty-delices --remote
+      - name: Upload Worker code without deploying
+        run: npx wrangler versions upload
+      - name: Create one version with synchronized Worker secrets
+        shell: bash
         run: |
           SESSION_SECRET_DERIVED=$(printf '%s' "$CLOUDFLARE_SESSION_SECRET" | sha256sum | cut -d ' ' -f1)
-          echo "Synchronizing production Worker with the canonical SHA-256-derived session key."
+          echo "Preparing a single version containing the new Worker code and synchronized secrets."
           test "${#SESSION_SECRET_DERIVED}" -eq 64
           echo "::add-mask::$SESSION_SECRET_DERIVED"
-          printf '%s' "$SESSION_SECRET_DERIVED" | npx wrangler secret put SESSION_SECRET
+          export SESSION_SECRET_DERIVED
+          npx wrangler versions list --json > /tmp/versions-before.json
+          node -e 'process.stdout.write(JSON.stringify({SESSION_SECRET:process.env.SESSION_SECRET_DERIVED,MAILER_WEBHOOK_URL:process.env.CLOUDFLARE_MAILER_WEBHOOK_URL,MAILER_WEBHOOK_KEY:process.env.CLOUDFLARE_MAILER_WEBHOOK_KEY}))' | npx wrangler versions secret bulk
           unset SESSION_SECRET_DERIVED
-          printf '%s' "$CLOUDFLARE_MAILER_WEBHOOK_URL" | npx wrangler secret put MAILER_WEBHOOK_URL
-          printf '%s' "$CLOUDFLARE_MAILER_WEBHOOK_KEY" | npx wrangler secret put MAILER_WEBHOOK_KEY
+          npx wrangler versions list --json > /tmp/versions-after.json
+          VERSION_ID=$(node -e 'const fs=require("fs");const before=JSON.parse(fs.readFileSync("/tmp/versions-before.json","utf8"));const after=JSON.parse(fs.readFileSync("/tmp/versions-after.json","utf8"));const old=new Set(before.map(v=>v.id));const added=after.filter(v=>v&&typeof v.id==="string"&&!old.has(v.id));if(added.length!==1){console.error("Expected exactly one new Worker version after secret synchronization; found "+added.length);process.exit(1)}process.stdout.write(added[0].id)')
+          echo "Deploying the exact newly-created Worker version at 100% traffic."
+          npx wrangler versions deploy "${VERSION_ID}@100%" --yes
       - name: Verify required Worker secret names (values never displayed)
         run: |
           npx wrangler secret list --format json > /tmp/worker-secrets.json
           node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/worker-secrets.json","utf8")); const names=x.map(v=>v.name); const required=["SESSION_SECRET","IMAGEKIT_PRIVATE_KEY","MAILER_WEBHOOK_URL","MAILER_WEBHOOK_KEY"]; const missing=required.filter(n=>!names.includes(n)); if(missing.length) { console.error("Missing Worker secrets: "+missing.join(", ")); process.exit(1); } console.log("All required Worker secret names are present; values not displayed.");'
-      - name: Apply safe additive D1 migrations required by authentication
-        run: npx wrangler d1 migrations apply novelty-delices --remote
-      - name: Deploy Worker after database schema is ready
-        run: npx wrangler deploy
+      - name: Confirm deployed Worker code and secrets are ready
+        run: echo "Versioned deployment with synchronized secrets completed before production health checks."
       - name: Verify API health
         run: |
           API="https://novelty-delices-api.irched2521.workers.dev"

@@ -687,3 +687,5 @@ textarea::placeholder {
 .suggestion-attachments{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
 .suggestion-attachments img,.suggestion-attachments video{display:block;width:min(100%,260px);max-height:220px;object-fit:contain;border-radius:12px;background:#f3f3f3}
 #suggestionFiles{display:block;width:100%;margin-top:8px}
+
+.suggestion-public-media{display:block;width:min(100%,320px);max-height:260px;object-fit:contain;margin:10px 0;border-radius:12px;background:#f3f3f3}

@@ -22,7 +22,11 @@ function response(data, status = 200, origin = DEFAULT_ORIGIN, extra = {}) {
     ...JSON_HEADERS, "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, authorization",
     "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    "vary": "Origin", "cache-control": "no-store", ...extra
+    "vary": "Origin", "cache-control": "no-store",
+    "x-content-type-options": "nosniff", "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    ...extra
   }});
 }
 function fail(message, status = 400, origin) { return response({ error: message }, status, origin); }
@@ -54,7 +58,28 @@ async function verify(token, secret) {
   } catch { return null; }
 }
 function id() { return crypto.randomUUID(); }
-async function body(request) { try { return await request.json(); } catch { return null; } }
+async function body(request) {
+  try {
+    const declared=Number(request.headers.get("content-length")||0);
+    if (declared>128*1024) return null;
+    const raw=await request.text();
+    if (new TextEncoder().encode(raw).byteLength>128*1024) return null;
+    return JSON.parse(raw);
+  } catch { return null; }
+}
+async function enforcePublicRateLimit(request,env,bucket,limit,windowSeconds) {
+  const ip=request.headers.get("cf-connecting-ip")||"unknown";
+  const bucketKey=b64url(await sha256("novelty-public:"+bucket+":"+ip));
+  const now=Math.floor(Date.now()/1000);
+  const row=await env.DB.prepare(
+    "INSERT INTO public_rate_limits(bucket_key,window_started_at,attempts) VALUES(?,?,1) " +
+    "ON CONFLICT(bucket_key) DO UPDATE SET " +
+    "window_started_at=CASE WHEN excluded.window_started_at-public_rate_limits.window_started_at>=? THEN excluded.window_started_at ELSE public_rate_limits.window_started_at END, " +
+    "attempts=CASE WHEN excluded.window_started_at-public_rate_limits.window_started_at>=? THEN 1 ELSE public_rate_limits.attempts+1 END " +
+    "RETURNING attempts"
+  ).bind(bucketKey,now,windowSeconds,windowSeconds).first();
+  return Number(row?.attempts||0)<=limit;
+}
 function clean(value, max=500) { return String(value ?? "").trim().slice(0,max); }
 function mediaUrl(origin, fileKey) {
   const value=String(fileKey||"");
@@ -500,6 +525,7 @@ async function route(request, env, origin) {
     return response({total_visitors:visitors.total_visitors||0,total_downloads:downloads.total_downloads||0},200,origin);
   }
   if (path === "/api/analytics/visit" && request.method === "POST") {
+    if (!(await enforcePublicRateLimit(request,env,"analytics-visit",60,60))) return fail("Too many analytics requests.",429,origin);
     const x=await body(request), visitorId=clean(x?.visitor_id,80);
     if (!/^[0-9a-f-]{36}$/i.test(visitorId)) return fail("Valid visitor_id is required",400,origin);
     const dateParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Algiers",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
@@ -508,6 +534,7 @@ async function route(request, env, origin) {
     return response({ok:true},202,origin);
   }
   if (path === "/api/analytics/download" && request.method === "POST") {
+    if (!(await enforcePublicRateLimit(request,env,"analytics-download",10,3600))) return fail("Too many analytics requests.",429,origin);
     const x=await body(request), resource=clean(x?.resource,100);
     if (resource !== "pwa-install") return fail("Unsupported download event",400,origin);
     await env.DB.prepare("INSERT INTO novelty_analytics_downloads(id,resource) VALUES(?,?)").bind(id(),resource).run();
@@ -604,6 +631,7 @@ async function route(request, env, origin) {
   }
 
   if (path === "/api/orders" && request.method === "POST") {
+    if (!(await enforcePublicRateLimit(request,env,"orders",5,900))) return fail("Too many order submissions. Please try again later.",429,origin);
     const x=await body(request); if (!x) return fail("Invalid order",400,origin);
     const name=clean(x.customer_name,160), phone=clean(x.phone,40), parsedItems=Array.isArray(x.items)?x.items.slice(0,99):[];
     if (!name || !phone || !parsedItems.length) return fail("Name, phone and order items are required",400,origin);
@@ -661,6 +689,7 @@ async function route(request, env, origin) {
     return response({items:rows.results},200,origin);
   }
   if (path === "/api/suggestions" && request.method === "POST") {
+    if (!(await enforcePublicRateLimit(request,env,"suggestions",3,900))) return fail("Too many suggestions. Please try again later.",429,origin);
     const x=await body(request);
     if(!x) return fail("Invalid suggestion",400,origin);
     const name=clean(x.name,160), message=clean(x.message,2500), type=clean(x.type,40);
@@ -683,6 +712,7 @@ async function route(request, env, origin) {
   }
 
   if (path === "/api/reviews" && request.method === "POST") {
+    if (!(await enforcePublicRateLimit(request,env,"reviews",3,900))) return fail("Too many reviews. Please try again later.",429,origin);
     const x=await body(request); if (!x) return fail("Invalid review",400,origin);
     const name=clean(x.customer_name,160), comment=clean(x.comment,3000), rating=Number(x.rating);
     if (!name||!comment||!Number.isInteger(rating)||rating<1||rating>5) return fail("Name, comment and rating from 1 to 5 are required",400,origin);

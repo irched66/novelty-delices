@@ -15,6 +15,10 @@ assert 'request.method === "GET" && ["/api/products","/api/media","/api/settings
 assert 'if (!publicRead && !mediaRead) return fail(' in worker
 assert 'path === "/api/suggestions" && request.method === "GET"' in worker
 assert 'path === "/api/suggestions" && request.method === "POST"' in worker
+assert 'path === "/api/suggestions/upload-auth" && request.method === "GET"' in worker
+assert 'novelty-delices/suggestions' in worker
+assert "suggestion_upload_limits" in worker
+assert "suggestions/upload-auth" not in '["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions","/api/ads"]'
 assert "WHERE status='approved' ORDER BY created_at DESC LIMIT 100" in worker
 assert "INSERT INTO media(id,file_key,media_type,status) VALUES(?,?,?,'pending')" in worker
 assert "UPDATE media SET status=? WHERE id=?" in worker

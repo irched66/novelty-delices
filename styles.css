@@ -620,3 +620,10 @@ textarea::placeholder {
   color: #ffffff !important;
   background: #102d49 !important;
 }
+
+
+/* Improve readability of the event planner introduction. */
+.planner-intro p[data-plan-key="intro"]{
+  color:#111111!important;
+  -webkit-text-fill-color:#111111!important;
+}

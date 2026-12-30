@@ -173,7 +173,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   }catch(error){console.warn('NOVELTY approved suggestions:',error.message);}
  }
  async function loadPublicMedia(){
-  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.file_key,type:x.media_type,url:x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
+  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.id,type:x.media_type,url:x.url||x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
  }
  loadPublicProducts();loadPublicCategories();loadPublicMedia();loadApprovedSuggestions();
  api.request('/api/settings').then(data=>{settings={...settings,...data.settings};}).catch(err=>console.warn('NOVELTY settings:',err.message));

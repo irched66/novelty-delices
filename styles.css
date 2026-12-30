@@ -606,3 +606,17 @@ textarea::placeholder {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
+
+
+/* Language selector: show Arabic, French and English in white. */
+#language,
+.site-header .head-actions #language {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background: #102d49 !important;
+  border: 1px solid #e8c77d !important;
+}
+#language option {
+  color: #ffffff !important;
+  background: #102d49 !important;
+}

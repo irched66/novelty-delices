@@ -627,3 +627,10 @@ textarea::placeholder {
   color:#111111!important;
   -webkit-text-fill-color:#111111!important;
 }
+
+
+/* Keep the event planner guidance note readable in black. */
+#plannerHint.planner-note{
+  color:#111111!important;
+  -webkit-text-fill-color:#111111!important;
+}

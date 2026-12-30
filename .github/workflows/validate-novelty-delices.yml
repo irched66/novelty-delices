@@ -64,3 +64,7 @@ jobs:
         run: python cloudflare/tests/validate-storefront-admin-separation.py
       - name: Validate ImageKit media configuration
         run: python cloudflare/tests/validate-imagekit-media.py
+      - name: Validate Gmail recovery mailer contract
+        run: python cloudflare/tests/validate-gmail-mailer.py
+      - name: Validate unrestricted administrator password length policy
+        run: python cloudflare/tests/validate-password-policy.py

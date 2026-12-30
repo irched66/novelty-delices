@@ -1,13 +1,15 @@
 name: Deploy NOVELTY DÉLICES Worker (safe additive database setup)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "cloudflare/worker.js"
-      - "cloudflare/wrangler.toml"
-      - ".github/workflows/deploy-worker-only.yml"
   workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Apply D1 migrations and deploy the NOVELTY DÉLICES production Worker"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
 
 permissions:
   contents: read
@@ -18,6 +20,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'yes' }}
     runs-on: ubuntu-latest
     defaults:
       run:

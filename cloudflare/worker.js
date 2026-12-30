@@ -66,8 +66,9 @@ function mediaUrl(origin, fileKey) {
   return origin + "/media/" + value.split("/").map(encodeURIComponent).join("/");
 }
 function imageKitAuth(env) {
-  if (!env.IMAGEKIT_PRIVATE_KEY) throw new Error("ImageKit is not configured: add IMAGEKIT_PRIVATE_KEY to Worker secrets");
-  return "Basic "+btoa(env.IMAGEKIT_PRIVATE_KEY+":");
+  const privateKey=String(env.IMAGEKIT_PRIVATE_KEY||"").trim();
+  if (!privateKey) throw new Error("ImageKit is not configured: add IMAGEKIT_PRIVATE_KEY to Worker secrets");
+  return "Basic "+btoa(privateKey+":");
 }
 function imageKitError(data, status) {
   const message=clean(data?.message||data?.help||"ImageKit upload failed",300);

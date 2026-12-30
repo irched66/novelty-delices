@@ -75,7 +75,37 @@ function renderCart(){
  cart.forEach((x,i)=>{const row=document.createElement('div');row.className='cart-row';const name=document.createElement('span');name.textContent=x.title+' · '+(x.priceType||'السعر عند الاستفسار');const price=document.createElement('b');price.textContent=Number(x.price)>0?Number(x.price).toLocaleString('fr-DZ')+' دج':(lang==='fr'?'Sur demande':lang==='en'?'On request':'السعر عند الاستفسار');const remove=document.createElement('button');remove.textContent=lang==='fr'?'Supprimer':lang==='en'?'Remove':'حذف';remove.dataset.remove=String(i);row.append(name,price,remove);host.append(row)});
  host.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);persist();renderCart()});
 }
-function renderMedia(){const g=$('#mediaGrid');if(!g)return;let host=g.querySelector('.media-dynamic');if(!host){host=document.createElement('div');host.className='media-dynamic';host.style.display='contents';g.append(host)}host.innerHTML='';media.forEach(m=>{const d=document.createElement('div');d.className='media-tile';if(String(m.type).startsWith('video')){const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.src=m.url;d.append(v)}else{const img=document.createElement('img');img.src=m.url;img.alt='NOVELTY DÉLICES';img.loading='lazy';d.append(img)}host.append(d)})}
+function renderMedia(){
+  const grid=$('#mediaGrid');if(!grid)return;
+  let host=grid.querySelector('.media-dynamic');
+  if(!host){host=document.createElement('div');host.className='media-dynamic';grid.append(host)}
+  host.innerHTML='';
+  host.style.display='grid';host.style.gridColumn='1 / -1';
+  host.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%,260px),1fr))';
+  host.style.gap='15px';host.style.width='100%';
+  media.forEach(item=>{
+    const url=String(item.url||'').trim();if(!url)return;
+    const type=String(item.type||'').toLowerCase();
+    const isVideo=type.startsWith('video')||/\/video\/upload\//i.test(url)||/\.(mp4|webm|mov)(?:[?#]|$)/i.test(url);
+    const tile=document.createElement('div');tile.className='media-tile'+(isVideo?' media-video-tile':'');
+    if(isVideo){
+      const video=document.createElement('video');video.controls=true;video.playsInline=true;
+      video.preload='metadata';video.setAttribute('controlsList','nodownload');
+      video.setAttribute('aria-label','فيديو NOVELTY DÉLICES');video.src=url;
+      video.addEventListener('error',()=>{
+        if(tile.querySelector('.media-error'))return;
+        const message=document.createElement('p');message.className='media-error';
+        message.textContent='تعذر تحميل الفيديو. يمكن فتحه مباشرة.';
+        const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';
+        link.textContent='مشاهدة الفيديو';tile.append(message,link);
+      },{once:true});
+      tile.append(video);
+    }else{
+      const img=document.createElement('img');img.src=url;img.alt='NOVELTY DÉLICES';img.loading='lazy';tile.append(img);
+    }
+    host.append(tile);
+  });
+}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setLanguage(v){lang=v;document.documentElement.lang=v;document.documentElement.dir=v==='ar'?'rtl':'ltr';$$('[data-i18n]').forEach(el=>{let k=el.dataset.i18n;if(translations[v][k])el.innerHTML=translations[v][k]});$('#language').value=v;products=products.map(p=>({...p,title:v==='fr'?(p.name_fr||p.name_ar||p.title):v==='en'?(p.name_en||p.name_ar||p.title):(p.name_ar||p.title)}));renderProducts();renderCart();$('.filter').forEach(b=>{let k=b.dataset.category;b.textContent=translations[v][k]||translations[v].all});}
 $('#detectLocation').addEventListener('click',()=>{const status=$('#locationStatus'),btn=$('#detectLocation');if(!navigator.geolocation){status.textContent=lang==='fr'?'La géolocalisation n’est pas disponible sur cet appareil.':lang==='en'?'Geolocation is not available on this device.':'تحديد الموقع غير متاح على هذا الجهاز.';return}btn.disabled=true;status.textContent=lang==='fr'?'Recherche de votre position…':lang==='en'?'Finding your location…':'جارٍ تحديد موقعك…';navigator.geolocation.getCurrentPosition(pos=>{const lat=pos.coords.latitude.toFixed(6),lon=pos.coords.longitude.toFixed(6),coords=lat+', '+lon;$('#geoCoords').value=coords;const map=$('#mapLink');map.href='https://www.google.com/maps?q='+lat+','+lon;map.hidden=false;map.textContent=lang==='fr'?'Voir ma position sur la carte':lang==='en'?'View my location on map':'عرض موقعي على الخريطة';status.textContent=(lang==='fr'?'Position obtenue (précision ':lang==='en'?'Location found (accuracy ':'تم تحديد الموقع (دقة ')+Math.round(pos.coords.accuracy)+' m).';btn.disabled=false},err=>{status.textContent=err.code===1?(lang==='fr'?'Autorisation refusée. Vous pouvez saisir votre adresse manuellement.':lang==='en'?'Permission denied. You can enter your address manually.':'تم رفض الإذن. يمكنك إدخال العنوان يدوياً.'):(lang==='fr'?'Position introuvable. Vérifiez le GPS et réessayez.':lang==='en'?'Could not get location. Check GPS and try again.':'تعذر تحديد الموقع. تحقق من GPS ثم أعد المحاولة.');btn.disabled=false},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})});
@@ -173,7 +203,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
   }catch(error){console.warn('NOVELTY approved suggestions:',error.message);}
  }
  async function loadPublicMedia(){
-  try{const data=await api.request('/api/media');media=data.items.map(x=>({id:x.id,name:x.id,type:x.media_type,url:x.url||x.file_key}));renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
+  try{const data=await api.request('/api/media');media=(Array.isArray(data.items)?data.items:[]).map(x=>({id:x.id,name:x.id,type:String(x.media_type||x.type||'').toLowerCase(),url:String(x.url||x.file_key||'').trim()})).filter(x=>x.url);renderMedia();}catch(err){media=[];renderMedia();console.warn('NOVELTY API media:',err.message);}
  }
  loadPublicProducts();loadPublicCategories();loadPublicMedia();loadApprovedSuggestions();
  api.request('/api/settings').then(data=>{settings={...settings,...data.settings};}).catch(err=>console.warn('NOVELTY settings:',err.message));

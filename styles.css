@@ -594,3 +594,15 @@ textarea::placeholder {
   -webkit-text-fill-color: #ffffff !important;
 }
 .reviews-section .review-stars { color: #9a7020 !important; }
+
+
+/* Site statistics: white figures and labels on a dark panel for clear contrast. */
+.site-stats {
+  background: #0b2038 !important;
+  border-block-color: rgba(216,182,110,.28) !important;
+}
+.site-stats strong,
+.site-stats span {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}

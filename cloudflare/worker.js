@@ -174,7 +174,7 @@ async function route(request, env, origin) {
   // Branch previews share the production API only for public, read-only content.
   // Authentication, orders, review submissions, analytics and every mutation are denied.
   if (isPreviewOrigin(origin)) {
-    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions"].includes(path);
+    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions","/api/ads"].includes(path);
     const mediaRead = path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD");
     if (!publicRead && !mediaRead) return fail("This deployment is a read-only preview. Administration and writes are disabled.",403,origin);
   }
@@ -705,6 +705,58 @@ async function route(request, env, origin) {
     if (!["pending","approved","rejected"].includes(status)) return fail("Invalid review status",400,origin);
     const r=await env.DB.prepare("UPDATE reviews SET status=? WHERE id=?").bind(status,reviewMatch[1]).run();
     return response({ok:true,changes:r.meta.changes},200,origin);
+  }
+
+
+  // Public advertisements: only enabled campaigns within their scheduled dates are visible.
+  if (path === "/api/ads" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,title_ar,title_fr,title_en,body_ar,body_fr,body_en,media_url,media_type,target_url,placement,sort_order FROM advertisements WHERE active=1 AND (starts_at IS NULL OR datetime(starts_at)<=datetime('now')) AND (ends_at IS NULL OR datetime(ends_at)>=datetime('now')) ORDER BY sort_order ASC,created_at DESC LIMIT 30").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/ads" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM advertisements ORDER BY sort_order ASC,created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/ads" && request.method === "POST") {
+    const x=await body(request);
+    if(!x) return fail("Invalid advertisement",400,origin);
+    const title=clean(x.title_ar,180), mediaUrlValue=clean(x.media_url,2000), mediaType=clean(x.media_type,10);
+    let mediaParsed,targetParsed;
+    try{mediaParsed=new URL(mediaUrlValue);}catch{return fail("A valid media URL is required",400,origin);}
+    if(mediaParsed.protocol!=="https:" || !["image","video"].includes(mediaType)) return fail("Advertisement media must be an HTTPS image or video",400,origin);
+    const targetUrl=clean(x.target_url,2000);
+    if(targetUrl){try{targetParsed=new URL(targetUrl);}catch{return fail("Invalid advertisement target URL",400,origin);}if(targetParsed.protocol!=="https:")return fail("Advertisement target URL must use HTTPS",400,origin);}
+    const placement=["top","between"].includes(clean(x.placement,20))?clean(x.placement,20):"top";
+    const starts=clean(x.starts_at,40)||null, ends=clean(x.ends_at,40)||null;
+    if(starts && !Number.isFinite(Date.parse(starts)))return fail("Invalid advertisement start date",400,origin);
+    if(ends && !Number.isFinite(Date.parse(ends)))return fail("Invalid advertisement end date",400,origin);
+    if(starts&&ends&&Date.parse(ends)<=Date.parse(starts))return fail("End date must be after start date",400,origin);
+    const adId=id();
+    await env.DB.prepare("INSERT INTO advertisements(id,title_ar,title_fr,title_en,body_ar,body_fr,body_en,media_url,media_type,target_url,placement,starts_at,ends_at,active,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(adId,title,clean(x.title_fr,180),clean(x.title_en,180),clean(x.body_ar,1000),clean(x.body_fr,1000),clean(x.body_en,1000),mediaParsed.href,mediaType,targetParsed?.href||null,placement,starts,ends,x.active===false?0:1,Math.max(0,Math.min(9999,Number(x.sort_order)||0))).run();
+    return response({ok:true,id:adId},201,origin);
+  }
+  const adMatch=path.match(/^\\/api\\/admin\\/ads\\/([\\w-]+)$/);
+  if(adMatch && request.method==="PUT") {
+    const x=await body(request);
+    if(!x) return fail("Invalid advertisement",400,origin);
+    const title=clean(x.title_ar,180), mediaUrlValue=clean(x.media_url,2000), mediaType=clean(x.media_type,10);
+    let mediaParsed,targetParsed;
+    try{mediaParsed=new URL(mediaUrlValue);}catch{return fail("A valid media URL is required",400,origin);}
+    if(!title||mediaParsed.protocol!=="https:"||!["image","video"].includes(mediaType))return fail("Arabic title and valid HTTPS image/video are required",400,origin);
+    const targetUrl=clean(x.target_url,2000);
+    if(targetUrl){try{targetParsed=new URL(targetUrl);}catch{return fail("Invalid advertisement target URL",400,origin);}if(targetParsed.protocol!=="https:")return fail("Advertisement target URL must use HTTPS",400,origin);}
+    const placement=["top","between"].includes(clean(x.placement,20))?clean(x.placement,20):"top";
+    const starts=clean(x.starts_at,40)||null, ends=clean(x.ends_at,40)||null;
+    if(starts&&!Number.isFinite(Date.parse(starts))||ends&&!Number.isFinite(Date.parse(ends)))return fail("Invalid advertisement schedule",400,origin);
+    if(starts&&ends&&Date.parse(ends)<=Date.parse(starts))return fail("End date must be after start date",400,origin);
+    const result=await env.DB.prepare("UPDATE advertisements SET title_ar=?,title_fr=?,title_en=?,body_ar=?,body_fr=?,body_en=?,media_url=?,media_type=?,target_url=?,placement=?,starts_at=?,ends_at=?,active=?,sort_order=? WHERE id=?")
+      .bind(title,clean(x.title_fr,180),clean(x.title_en,180),clean(x.body_ar,1000),clean(x.body_fr,1000),clean(x.body_en,1000),mediaParsed.href,mediaType,targetParsed?.href||null,placement,starts,ends,x.active===false?0:1,Math.max(0,Math.min(9999,Number(x.sort_order)||0)),adMatch[1]).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
+  }
+  if(adMatch && request.method==="DELETE") {
+    const result=await env.DB.prepare("DELETE FROM advertisements WHERE id=?").bind(adMatch[1]).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
   }
 
   if (path === "/api/media" && request.method === "GET") {

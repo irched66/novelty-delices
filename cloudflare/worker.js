@@ -90,7 +90,7 @@ async function cloudinaryUploadAuth(env, resourceType, folder) {
   if(!cloudName||!apiKey||!apiSecret) throw new Error("Cloudinary is not configured: set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.");
   if(!/^[a-z0-9-]{2,80}$/i.test(cloudName)) throw new Error("CLOUDINARY_CLOUD_NAME is invalid");
   if(!["image","video"].includes(resourceType)) throw new Error("Unsupported Cloudinary resource type");
-  if(!["novelty-delices/products","novelty-delices/media"].includes(folder)) throw new Error("Invalid Cloudinary upload folder");
+  if(!["novelty-delices/products","novelty-delices/media","novelty-delices/suggestions"].includes(folder)) throw new Error("Invalid Cloudinary upload folder");
   const timestamp=Math.floor(Date.now()/1000);
   const signature=await cloudinarySignature({folder,timestamp},apiSecret);
   return {cloudName,apiKey,timestamp,folder,signature,resourceType};
@@ -656,8 +656,17 @@ async function route(request, env, origin) {
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
 
+  if (path === "/api/suggestions/upload-auth" && request.method === "GET") {
+    try {
+      const resourceType=url.searchParams.get("resource_type")==="video"?"video":"image";
+      const credentials=await cloudinaryUploadAuth(env,resourceType,"novelty-delices/suggestions");
+      return response({ok:true,...credentials},200,origin);
+    } catch(error) {
+      return fail(clean(error?.message||"Suggestion upload authentication is unavailable",240),503,origin);
+    }
+  }
   if (path === "/api/suggestions" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT id,name,suggestion_type,message,created_at FROM suggestions WHERE status='approved' ORDER BY created_at DESC LIMIT 50").all();
+    const rows=await env.DB.prepare("SELECT id,name,suggestion_type,message,attachments_json,created_at FROM suggestions WHERE status='approved' ORDER BY created_at DESC LIMIT 50").all();
     return response({items:rows.results},200,origin);
   }
   if (path === "/api/suggestions" && request.method === "POST") {
@@ -665,9 +674,22 @@ async function route(request, env, origin) {
     if(!x) return fail("Invalid suggestion",400,origin);
     const name=clean(x.name,160), message=clean(x.message,2500), type=clean(x.type,40);
     if(!name||!message||!["suggestion","new_product","category","other"].includes(type)) return fail("Name, message and valid suggestion type are required",400,origin);
+    const rawAttachments=Array.isArray(x.attachments)?x.attachments:[];
+    if(rawAttachments.length>4) return fail("A maximum of four attachments is allowed",400,origin);
+    const attachments=[];
+    for(const item of rawAttachments){
+      const mediaType=item?.type==="video"?"video":item?.type==="image"?"image":null;
+      let media;
+      try{media=new URL(String(item?.url||""));}catch{return fail("Invalid attachment URL",400,origin);}
+      if(!mediaType||media.protocol!=="https:"||media.hostname!=="res.cloudinary.com"||
+        !media.pathname.includes("/"+mediaType+"/upload/")||
+        !media.pathname.includes("/novelty-delices/suggestions/"))
+        return fail("Attachments must be uploaded to the NOVELTY suggestions folder",400,origin);
+      attachments.push({url:media.href,type:mediaType});
+    }
     const suggestionId=id();
-    await env.DB.prepare("INSERT INTO suggestions(id,name,email,suggestion_type,message,status) VALUES(?,?,?,?,?,'pending')")
-      .bind(suggestionId,name,clean(x.email,254)||null,type,message).run();
+    await env.DB.prepare("INSERT INTO suggestions(id,name,email,suggestion_type,message,attachments_json,status) VALUES(?,?,?,?,?,?,'pending')")
+      .bind(suggestionId,name,clean(x.email,254)||null,type,message,JSON.stringify(attachments)).run();
     return response({ok:true,id:suggestionId,status:"pending"},201,origin);
   }
   if (path === "/api/admin/suggestions" && request.method === "GET") {

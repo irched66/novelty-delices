@@ -723,7 +723,7 @@ async function route(request, env, origin) {
     const title=clean(x.title_ar,180), mediaUrlValue=clean(x.media_url,2000), mediaType=clean(x.media_type,10);
     let mediaParsed,targetParsed;
     try{mediaParsed=new URL(mediaUrlValue);}catch{return fail("A valid media URL is required",400,origin);}
-    if(mediaParsed.protocol!=="https:" || !["image","video"].includes(mediaType)) return fail("Advertisement media must be an HTTPS image or video",400,origin);
+    if(!title||mediaParsed.protocol!=="https:" || !["image","video"].includes(mediaType)) return fail("Arabic title and HTTPS image/video are required",400,origin);
     const targetUrl=clean(x.target_url,2000);
     if(targetUrl){try{targetParsed=new URL(targetUrl);}catch{return fail("Invalid advertisement target URL",400,origin);}if(targetParsed.protocol!=="https:")return fail("Advertisement target URL must use HTTPS",400,origin);}
     const placement=["top","between"].includes(clean(x.placement,20))?clean(x.placement,20):"top";
@@ -736,7 +736,7 @@ async function route(request, env, origin) {
       .bind(adId,title,clean(x.title_fr,180),clean(x.title_en,180),clean(x.body_ar,1000),clean(x.body_fr,1000),clean(x.body_en,1000),mediaParsed.href,mediaType,targetParsed?.href||null,placement,starts,ends,x.active===false?0:1,Math.max(0,Math.min(9999,Number(x.sort_order)||0))).run();
     return response({ok:true,id:adId},201,origin);
   }
-  const adMatch=path.match(/^\\/api\\/admin\\/ads\\/([\\w-]+)$/);
+  const adMatch=path.match(/^\/api\/admin\/ads\/([\w-]+)$/);
   if(adMatch && request.method==="PUT") {
     const x=await body(request);
     if(!x) return fail("Invalid advertisement",400,origin);

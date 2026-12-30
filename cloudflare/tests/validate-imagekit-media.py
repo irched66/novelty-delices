@@ -22,6 +22,15 @@ assert 'value.startsWith("https://")' in worker, "Existing external HTTPS media 
 assert "env.MEDIA_BUCKET.put" not in worker, "New uploads must not write to R2"
 assert "env.MEDIA_BUCKET.delete(item.file_key)" in worker, "Legacy R2 references must only be deleted if their binding is present"
 
+assert 'async function imageKitUploadAuth(env)' in worker, "Admin uploads must use short-lived signed ImageKit credentials"
+assert 'hash:"SHA-1"' in worker, "ImageKit upload signatures must use HMAC-SHA1"
+assert 'path === "/api/admin/imagekit/upload-auth"' in worker, "Signed upload credentials must require the authenticated admin API"
+assert 'path === "/api/admin/media/register-upload"' in worker, "Uploaded media must be registered server-side after ImageKit confirms success"
+admin = (root.parent / "admin.html").read_text(encoding="utf-8")
+assert "async function uploadImageKitFile(file,folder)" in admin, "Admin browser must upload directly to ImageKit using short-lived signatures"
+assert "https://upload.imagekit.io/api/v1/files/upload" in admin, "Browser upload must target the ImageKit upload API"
+assert "IMAGEKIT_PRIVATE_KEY" not in admin, "Private ImageKit key must never be exposed to the browser"
+
 print("ImageKit media wiring checks passed.")
 
 observability = config.get("observability", {})

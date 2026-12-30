@@ -30,7 +30,7 @@ input,select,textarea{background:#fffdf8;color:#203246;border-color:#c7b58e}
 <div id="notice" class="status" role="status">جارٍ التحقق من جلسة الإدارة…</div>
 <div class="actions"><button class="btn" type="button" id="imageKitCheck">فحص اتصال Cloudinary</button></div>
 <nav class="tabs" aria-label="أقسام الإدارة">
-<button class="active" data-tab="overview">الرئيسية</button><button data-tab="products">المنتجات</button><button data-tab="orders">الطلبات</button><button data-tab="reviews">التعليقات</button><button data-tab="media">الصور والفيديو</button><button data-tab="suggestions">الاقتراحات</button><button data-tab="categories">التصنيفات</button><button data-tab="settings">الإعدادات</button>
+<button class="active" data-tab="overview">الرئيسية</button><button data-tab="products">المنتجات</button><button data-tab="orders">الطلبات</button><button data-tab="reviews">التعليقات</button><button data-tab="media">الصور والفيديو</button><button data-tab="suggestions">الاقتراحات</button><button data-tab="categories">التصنيفات</button><button data-tab="ads">الإعلانات والإشهار</button><button data-tab="settings">الإعدادات</button>
 </nav>
 <section id="overview" class="panel active"><h2>ملخص المنصة</h2><div class="stats"><div class="stat">المنتجات النشطة<b id="statProducts">—</b></div><div class="stat">الطلبات<b id="statOrders">—</b></div><div class="stat">التعليقات<b id="statReviews">—</b></div><div class="stat">الوسائط<b id="statMedia">—</b></div><div class="stat">الزيارات<b id="statVisits">—</b></div><div class="stat">التثبيتات<b id="statDownloads">—</b></div><div class="stat">الاقتراحات<b id="statSuggestions">—</b></div></div><p class="muted">تُحمّل البيانات مباشرة من قاعدة بيانات NOVELTY DÉLICES.</p></section>
 <section id="products" class="panel"><h2>إدارة المنتجات</h2><form id="productForm">
@@ -43,7 +43,34 @@ input,select,textarea{background:#fffdf8;color:#203246;border-color:#c7b58e}
 <section id="reviews" class="panel"><h2>مراجعة التعليقات</h2><div id="reviewList">جارٍ التحميل…</div></section>
 <section id="media" class="panel"><h2>الصور والفيديو</h2><form id="mediaForm"><div class="grid"><div><label for="mediaFile">اختر صورة أو فيديو</label><input id="mediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple required></div><div><label for="mediaType">النوع</label><select id="mediaType"><option value="image">صورة</option><option value="video">فيديو</option></select></div></div><p class="muted">الصور حتى 10 ميغابايت والفيديو حتى 50 ميغابايت. التخزين عبر Cloudinary المهيأ للمشروع.</p><button class="btn primary" type="submit">رفع وإرسال للمراجعة</button></form><hr><h3>إضافة رابط وسائط جاهز</h3><form id="mediaUrlForm"><div class="grid"><div><label for="mediaUrl">رابط الصورة أو الفيديو المباشر (HTTPS)</label><input id="mediaUrl" type="url" inputmode="url" placeholder="https://…" maxlength="2000" required></div><div><label for="mediaUrlType">نوع الرابط</label><select id="mediaUrlType"><option value="image">صورة</option><option value="video">فيديو</option></select></div></div><p class="muted">استخدم رابطاً عاماً مباشراً لملف صورة أو فيديو قابل للتشغيل، مثل رابط CDN من Cloudinary. لا تستخدم رابط صفحة مشاهدة YouTube أو Facebook. سيُحفظ الرابط في مكتبة NOVELTY دون إعادة رفع الملف، ويبقى قيد موافقة المشرف.</p><button class="btn" type="submit">حفظ الرابط وإرساله للمراجعة</button></form><div id="mediaList">جارٍ التحميل…</div></section>
 <section id="suggestions" class="panel"><h2>اقتراحات الزوار</h2><p class="muted">كل اقتراح يبقى خاصاً حتى موافقة المشرف.</p><div id="suggestionList">جارٍ التحميل…</div></section>
-<section id="categories" class="panel"><h2>التصنيفات المحفوظة</h2><p class="muted">أضف تصنيفاً مرة واحدة؛ سيبقى محفوظاً في قاعدة البيانات ويمكن استخدامه للمنتجات لاحقاً.</p><form id="categoryForm"><div class="grid"><div><label for="categoryKey">مفتاح التصنيف (لاتيني، دون مسافات)</label><input id="categoryKey" pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="seasonal_sweets" required></div><div><label for="categoryNameAr">الاسم بالعربية</label><input id="categoryNameAr" maxlength="100" required></div><div><label for="categoryNameFr">الاسم بالفرنسية</label><input id="categoryNameFr" maxlength="100"></div><div><label for="categoryNameEn">الاسم بالإنجليزية</label><input id="categoryNameEn" maxlength="100"></div></div><button class="btn primary" type="submit">حفظ التصنيف</button></form><div id="categoryList">جارٍ التحميل…</div></section>
+<section id="categories" class="panel"><h2>التصنيفات المحفوظة</h2><p class="muted">أضف تصنيفاً مرة واحدة؛ سيبقى محفوظاً في قاعدة البيانات ويمكن استخدامه للمنتجات لاحقاً.</p><form id="categoryForm"><div class="grid"><div><label for="categoryKey">مفتاح التصنيف (لاتيني، دون مسافات)</label><input id="categoryKey" pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="seasonal_sweets" required></div><div><label for="categoryNameAr">الاسم بالعربية</label><input id="categoryNameAr" maxlength="100" required></div><div><label for="categoryNameFr">الاسم بالفرنسية</label><input id="categoryNameFr" maxlength="100"></div><div><label for="categoryNameEn">الاسم بالإنجليزية</label><input id="categoryNameEn" maxlength="100"></div></div><button class="btn primary" type="submit">حفظ التصنيف</button></form><div id="categoryList">جارٍ التحميل…</div>
+</section>
+<section id="ads" class="panel"><h2>الإعلانات والإشهار</h2><p class="muted">أنشئ إعلاناً بصورة أو فيديو، وحدد اللغات والرابط ومدة العرض. لا يظهر الإعلان للزوار إلا بعد تفعيله وضمن موعده.</p>
+<form id="adForm">
+<input type="hidden" id="adId">
+<div class="grid">
+<div><label for="adTitleAr">عنوان الإعلان بالعربية *</label><input id="adTitleAr" maxlength="180" required></div>
+<div><label for="adTitleFr">Titre en français</label><input id="adTitleFr" maxlength="180"></div>
+<div><label for="adTitleEn">Title in English</label><input id="adTitleEn" maxlength="180"></div>
+<div><label for="adMediaType">نوع الوسائط</label><select id="adMediaType"><option value="image">صورة</option><option value="video">فيديو</option></select></div>
+</div>
+<div class="grid">
+<div><label for="adBodyAr">نص الإعلان بالعربية</label><textarea id="adBodyAr" maxlength="1000"></textarea></div>
+<div><label for="adBodyFr">Texte en français</label><textarea id="adBodyFr" maxlength="1000"></textarea></div>
+<div><label for="adBodyEn">English text</label><textarea id="adBodyEn" maxlength="1000"></textarea></div>
+</div>
+<label for="adMediaFile">رفع صورة أو فيديو عبر Cloudinary</label><input id="adMediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime">
+<label for="adMediaUrl">أو رابط مباشر للوسائط (HTTPS) *</label><input id="adMediaUrl" type="url" maxlength="2000" placeholder="https://res.cloudinary.com/…" required>
+<div class="grid">
+<div><label for="adTargetUrl">الرابط عند الضغط على الإعلان (اختياري)</label><input id="adTargetUrl" type="url" maxlength="2000" placeholder="https://…"></div>
+<div><label for="adPlacement">مكان العرض</label><select id="adPlacement"><option value="top">أعلى الصفحة الرئيسية</option><option value="between">قسم الإعلانات في الصفحة الرئيسية</option></select></div>
+<div><label for="adStartsAt">بداية العرض (اختياري)</label><input id="adStartsAt" type="datetime-local"></div>
+<div><label for="adEndsAt">نهاية العرض (اختياري)</label><input id="adEndsAt" type="datetime-local"></div>
+<div><label for="adSortOrder">ترتيب العرض</label><input id="adSortOrder" type="number" min="0" max="9999" value="0"></div>
+</div>
+<label><input id="adActive" type="checkbox" checked style="width:auto;min-height:0"> تفعيل الإعلان ونشره عند حلول موعده</label>
+<div class="actions"><button class="btn primary" type="submit">حفظ الإعلان</button><button class="btn" type="button" id="cancelAdEdit">إلغاء التعديل</button></div>
+</form><hr><h3>الإعلانات المحفوظة</h3><div id="adList">جارٍ تحميل الإعلانات…</div></section>
 <section id="settings" class="panel"><h2>إعدادات التواصل والتوصيل</h2><form id="settingsForm"><div class="grid"><div><label for="whatsapp">رقم واتساب</label><input id="whatsapp"></div><div><label for="emailSetting">البريد الإلكتروني</label><input id="emailSetting" type="email"></div><div><label for="delivery_fee">مصاريف التوصيل (دج)</label><input id="delivery_fee" type="number" min="0" step="1"></div><div><label for="business_address">العنوان</label><input id="business_address"></div></div><button class="btn primary" type="submit">حفظ الإعدادات</button></form></section>
 </main>
 <script>
@@ -132,10 +159,43 @@ $('mediaUrlForm').onsubmit=async e=>{
 async function loadSuggestions(){const d=await api('admin/suggestions');$('statSuggestions').textContent=d.items.filter(x=>x.status==='pending').length;$('suggestionList').innerHTML=d.items.length?d.items.map(s=>'<article class="item"><h3>'+escapeHtml(s.name)+' · '+escapeHtml(s.suggestion_type)+'</h3><p>'+escapeHtml(s.message)+'</p><div class="muted">'+escapeHtml(s.email||'')+' · '+escapeHtml(s.status)+'</div><div class="actions"><button class="btn primary" data-suggestion="'+escapeHtml(s.id)+'" data-state="approved">موافقة</button><button class="btn" data-suggestion="'+escapeHtml(s.id)+'" data-state="archived">أرشفة</button><button class="btn danger" data-suggestion="'+escapeHtml(s.id)+'" data-state="rejected">رفض</button></div></article>').join(''):'لا توجد اقتراحات.';document.querySelectorAll('[data-suggestion]').forEach(b=>b.onclick=async()=>{try{await api('admin/suggestions/'+encodeURIComponent(b.dataset.suggestion),{method:'PATCH',body:JSON.stringify({status:b.dataset.state})});await refresh();note('تم تحديث حالة الاقتراح.')}catch(e){note(e.message)}})}
 async function loadCategories(){const d=await api('admin/categories');const select=$('category');const current=select.value;select.innerHTML='';d.items.forEach(x=>{const o=document.createElement('option');o.value=x.category_key;o.textContent=x.name_ar+(Number(x.active)?'':' (معطل)');o.disabled=!Number(x.active);select.append(o)});if([...select.options].some(o=>o.value===current))select.value=current;$('categoryList').innerHTML=d.items.map(x=>'<article class="item"><b>'+escapeHtml(x.name_ar)+'</b><div class="muted">'+escapeHtml(x.category_key)+' · '+(Number(x.active)?'نشط':'معطل')+'</div><button class="btn" data-category-toggle="'+escapeHtml(x.id)+'" data-active="'+(Number(x.active)?'0':'1')+'">'+(Number(x.active)?'تعطيل':'تفعيل')+'</button></article>').join('')||'لا توجد تصنيفات.';document.querySelectorAll('[data-category-toggle]').forEach(b=>b.onclick=async()=>{try{await api('admin/categories/'+encodeURIComponent(b.dataset.categoryToggle),{method:'PATCH',body:JSON.stringify({active:b.dataset.active==='1'})});await refresh();note('تم تحديث التصنيف.')}catch(e){note(e.message)}})}
 $('categoryForm').onsubmit=async e=>{e.preventDefault();try{await api('admin/categories',{method:'POST',body:JSON.stringify({category_key:$('categoryKey').value.trim().toLowerCase(),name_ar:$('categoryNameAr').value.trim(),name_fr:$('categoryNameFr').value.trim(),name_en:$('categoryNameEn').value.trim()})});e.target.reset();await refresh();note('تم حفظ التصنيف في قاعدة البيانات.')}catch(err){note(err.message)}};
+
+function resetAdForm(){$('adForm').reset();$('adId').value='';$('adActive').checked=true;$('adSortOrder').value='0';$('adMediaFile').value='';}
+function localDateValue(value){if(!value)return '';const d=new Date(value);if(Number.isNaN(d.getTime()))return '';const pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
+async function loadAds(){
+ const d=await api('admin/ads');
+ $('adList').innerHTML=d.items.length?d.items.map(ad=>'<article class="item"><h3>'+escapeHtml(ad.title_ar)+'</h3><div class="muted">'+escapeHtml(ad.placement)+' · '+(Number(ad.active)?'مفعّل':'متوقف')+' · '+escapeHtml(ad.media_type)+'</div>'+(ad.media_type==='video'?'<video controls playsinline style="max-width:100%;max-height:180px" src="'+escapeHtml(ad.media_url)+'"></video>':'<img alt="معاينة الإعلان" style="max-width:220px;max-height:150px;object-fit:contain" src="'+escapeHtml(ad.media_url)+'">')+'<p>'+escapeHtml(ad.body_ar||'')+'</p><div class="muted">من: '+escapeHtml(ad.starts_at||'دون تاريخ')+' · إلى: '+escapeHtml(ad.ends_at||'دون تاريخ')+'</div><div class="actions"><button class="btn" data-ad-edit="'+escapeHtml(ad.id)+'">تعديل</button><button class="btn" data-ad-toggle="'+escapeHtml(ad.id)+'" data-active="'+(Number(ad.active)?'0':'1')+'">'+(Number(ad.active)?'إيقاف':'تفعيل')+'</button><button class="btn danger" data-ad-delete="'+escapeHtml(ad.id)+'">حذف</button></div></article>').join(''):'لا توجد إعلانات محفوظة بعد.';
+ d.items.forEach(ad=>{
+  const edit=document.querySelector('[data-ad-edit="'+CSS.escape(ad.id)+'"]');
+  if(edit)edit.onclick=()=>{ $('adId').value=ad.id;$('adTitleAr').value=ad.title_ar||'';$('adTitleFr').value=ad.title_fr||'';$('adTitleEn').value=ad.title_en||'';$('adBodyAr').value=ad.body_ar||'';$('adBodyFr').value=ad.body_fr||'';$('adBodyEn').value=ad.body_en||'';$('adMediaUrl').value=ad.media_url||'';$('adMediaType').value=ad.media_type||'image';$('adTargetUrl').value=ad.target_url||'';$('adPlacement').value=ad.placement||'top';$('adStartsAt').value=localDateValue(ad.starts_at);$('adEndsAt').value=localDateValue(ad.ends_at);$('adSortOrder').value=ad.sort_order||0;$('adActive').checked=Number(ad.active)===1;document.querySelector('[data-tab="ads"]').click();window.scrollTo({top:0,behavior:'smooth'});};
+  const toggle=document.querySelector('[data-ad-toggle="'+CSS.escape(ad.id)+'"]');
+  if(toggle)toggle.onclick=async()=>{try{await api('admin/ads/'+encodeURIComponent(ad.id),{method:'PUT',body:JSON.stringify({...ad,active:toggle.dataset.active==='1'})});await loadAds();note('تم تحديث حالة الإعلان.')}catch(e){note(e.message)}};
+  const del=document.querySelector('[data-ad-delete="'+CSS.escape(ad.id)+'"]');
+  if(del)del.onclick=async()=>{if(!confirm('حذف هذا الإعلان نهائياً؟'))return;try{await api('admin/ads/'+encodeURIComponent(ad.id),{method:'DELETE'});await loadAds();note('تم حذف الإعلان.')}catch(e){note(e.message)}};
+ });
+}
+$('adForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,submit=form.querySelector('[type="submit"]');if(submit?.disabled)return;
+ if(submit){submit.disabled=true;submit.textContent='جارٍ حفظ الإعلان…';}
+ try{
+  let mediaUrl=$('adMediaUrl').value.trim(),mediaType=$('adMediaType').value;
+  const file=$('adMediaFile').files[0];
+  if(file){mediaType=file.type.startsWith('video/')?'video':'image';note('جارٍ رفع وسائط الإعلان إلى Cloudinary…');const uploaded=await uploadCloudinaryFile(file,'/novelty-delices/media');mediaUrl=uploaded.url;}
+  if(!mediaUrl)throw new Error('أدخل رابط صورة أو فيديو أو اختر ملفاً لرفعه.');
+  const toIso=v=>v?new Date(v).toISOString():null;
+  const payload={title_ar:$('adTitleAr').value.trim(),title_fr:$('adTitleFr').value.trim(),title_en:$('adTitleEn').value.trim(),body_ar:$('adBodyAr').value.trim(),body_fr:$('adBodyFr').value.trim(),body_en:$('adBodyEn').value.trim(),media_url:mediaUrl,media_type:mediaType,target_url:$('adTargetUrl').value.trim(),placement:$('adPlacement').value,starts_at:toIso($('adStartsAt').value),ends_at:toIso($('adEndsAt').value),sort_order:Number($('adSortOrder').value)||0,active:$('adActive').checked};
+  const adId=$('adId').value, saved=await api('admin/ads'+(adId?'/'+encodeURIComponent(adId):''),{method:adId?'PUT':'POST',body:JSON.stringify(payload)});
+  if(!saved?.ok||(!saved.id&&!adId))throw new Error('لم يؤكد الخادم حفظ الإعلان.');
+  resetAdForm();await loadAds();note('تم حفظ الإعلان في قاعدة البيانات.');
+ }catch(err){note('تعذر حفظ الإعلان: '+err.message);}
+ finally{if(submit){submit.disabled=false;submit.textContent='حفظ الإعلان';}}
+};
+$('cancelAdEdit').onclick=resetAdForm;
+
 async function loadSettings(){const d=await api('settings');for(const k of ['whatsapp','email','delivery_fee','business_address'])$(k==='email'?'emailSetting':k).value=d.settings?.[k]??''}
 $('settingsForm').onsubmit=async e=>{e.preventDefault();try{await api('admin/settings',{method:'PUT',body:JSON.stringify({whatsapp:$('whatsapp').value,email:$('emailSetting').value,delivery_fee:$('delivery_fee').value,business_address:$('business_address').value})});note('تم حفظ الإعدادات.')}catch(err){note(err.message)}};
 async function loadAnalytics(){try{const d=await api('analytics');$('statVisits').textContent=d.total_visitors??'—';$('statDownloads').textContent=d.total_downloads??'—'}catch{$('statVisits').textContent='غير متاح';$('statDownloads').textContent='غير متاح'}}
-async function refresh(){const results=await Promise.allSettled([loadProducts(),loadOrders(),loadReviews(),loadMedia(),loadSuggestions(),loadCategories(),loadSettings(),loadAnalytics()]);const bad=results.find(x=>x.status==='rejected');if(bad)note('بعض البيانات لم تُحمّل: '+bad.reason.message)}
+async function refresh(){const results=await Promise.allSettled([loadProducts(),loadOrders(),loadReviews(),loadMedia(),loadSuggestions(),loadCategories(),loadAds(),loadSettings(),loadAnalytics()]);const bad=results.find(x=>x.status==='rejected');if(bad)note('بعض البيانات لم تُحمّل: '+bad.reason.message)}
 (async()=>{if(!token){location.replace('/admin-login.html');return}try{await api('admin/products');note('تم التحقق من الجلسة. مرحباً بك في لوحة الإدارة.');await refresh()}catch(e){sessionStorage.removeItem('noveltyAdminToken');note('انتهت الجلسة أو تعذر التحقق منها. أعد تسجيل الدخول.');setTimeout(()=>location.replace('/admin-login.html'),1200)}})();
 })();
 </script></body></html>

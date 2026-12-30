@@ -60,7 +60,7 @@ input,select,textarea{background:#fffdf8;color:#203246;border-color:#c7b58e}
 <div><label for="adBodyEn">English text</label><textarea id="adBodyEn" maxlength="1000"></textarea></div>
 </div>
 <label for="adMediaFile">رفع صورة أو فيديو عبر Cloudinary</label><input id="adMediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime">
-<label for="adMediaUrl">أو رابط مباشر للوسائط (HTTPS) *</label><input id="adMediaUrl" type="url" maxlength="2000" placeholder="https://res.cloudinary.com/…" required>
+<label for="adMediaUrl">أو رابط مباشر للوسائط (HTTPS) *</label><input id="adMediaUrl" type="url" maxlength="2000" placeholder="https://res.cloudinary.com/…">
 <div class="grid">
 <div><label for="adTargetUrl">الرابط عند الضغط على الإعلان (اختياري)</label><input id="adTargetUrl" type="url" maxlength="2000" placeholder="https://…"></div>
 <div><label for="adPlacement">مكان العرض</label><select id="adPlacement"><option value="top">أعلى الصفحة الرئيسية</option><option value="between">قسم الإعلانات في الصفحة الرئيسية</option></select></div>
@@ -180,7 +180,7 @@ $('adForm').onsubmit=async e=>{
  try{
   let mediaUrl=$('adMediaUrl').value.trim(),mediaType=$('adMediaType').value;
   const file=$('adMediaFile').files[0];
-  if(file){mediaType=file.type.startsWith('video/')?'video':'image';note('جارٍ رفع وسائط الإعلان إلى Cloudinary…');const uploaded=await uploadCloudinaryFile(file,'/novelty-delices/media');mediaUrl=uploaded.url;}
+  if(file){mediaType=file.type.startsWith('video/')?'video':'image';if(file.size>(mediaType==='video'?50:10)*1024*1024)throw new Error(mediaType==='video'?'حجم الفيديو يتجاوز 50 ميغابايت.':'حجم الصورة يتجاوز 10 ميغابايت.');note('جارٍ رفع وسائط الإعلان إلى Cloudinary…');const uploaded=await uploadCloudinaryFile(file,'/novelty-delices/media');mediaUrl=uploaded.url;}
   if(!mediaUrl)throw new Error('أدخل رابط صورة أو فيديو أو اختر ملفاً لرفعه.');
   const toIso=v=>v?new Date(v).toISOString():null;
   const payload={title_ar:$('adTitleAr').value.trim(),title_fr:$('adTitleFr').value.trim(),title_en:$('adTitleEn').value.trim(),body_ar:$('adBodyAr').value.trim(),body_fr:$('adBodyFr').value.trim(),body_en:$('adBodyEn').value.trim(),media_url:mediaUrl,media_type:mediaType,target_url:$('adTargetUrl').value.trim(),placement:$('adPlacement').value,starts_at:toIso($('adStartsAt').value),ends_at:toIso($('adEndsAt').value),sort_order:Number($('adSortOrder').value)||0,active:$('adActive').checked};

@@ -198,7 +198,10 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addE
     const card=document.createElement('article');card.className='approved-suggestion-card';
     const title=document.createElement('strong');title.textContent=String(item.name||'زائر NOVELTY');
     const message=document.createElement('p');message.textContent=String(item.message||'');
-    card.append(title,message);host.append(card);
+    card.append(title,message);
+    let attachments=[];try{attachments=JSON.parse(item.attachments_json||'[]')}catch{}
+    attachments.forEach(media=>{if(!media?.url)return;const node=document.createElement(media.type==='video'?'video':'img');node.src=String(media.url);node.className='suggestion-public-media';if(media.type==='video'){node.controls=true;node.preload='metadata';}else{node.alt='مرفق من اقتراح زائر';node.loading='lazy';}card.append(node);});
+    host.append(card);
    });
   }catch(error){console.warn('NOVELTY approved suggestions:',error.message);}
  }
@@ -441,7 +444,7 @@ if(novaLauncher){
  }
  form.addEventListener('submit',async event=>{
   event.preventDefault();
-  const submit=form.querySelector('[type="submit]');
+  const submit=form.querySelector('[type="submit"]');
   if(submit?.disabled)return;
   const data=new FormData(form), files=Array.from(form.querySelector('#suggestionFiles')?.files||[]);
   const payload={name:String(data.get('name')||'').trim(),email:String(data.get('email')||'').trim(),type:String(data.get('type')||'suggestion'),message:String(data.get('message')||'').trim()};

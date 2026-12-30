@@ -78,6 +78,9 @@ async function enforcePublicRateLimit(request,env,bucket,limit,windowSeconds) {
     "attempts=CASE WHEN excluded.window_started_at-public_rate_limits.window_started_at>=? THEN 1 ELSE public_rate_limits.attempts+1 END " +
     "RETURNING attempts"
   ).bind(bucketKey,now,windowSeconds,windowSeconds).first();
+  if (now%300===0) {
+    await env.DB.prepare("DELETE FROM public_rate_limits WHERE window_started_at<?").bind(now-86400).run();
+  }
   return Number(row?.attempts||0)<=limit;
 }
 function clean(value, max=500) { return String(value ?? "").trim().slice(0,max); }

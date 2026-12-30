@@ -118,6 +118,15 @@ assert DB.execute("SELECT COUNT(*) FROM media WHERE status='approved'").fetchone
 assert DB.execute("SELECT COUNT(*) FROM product_categories WHERE active=1").fetchone()[0] == 5
 assert DB.execute("SELECT category_key FROM product_categories WHERE category_key='traditional'").fetchone()[0] == "traditional"
 assert DB.execute("SELECT COUNT(*) FROM suggestions").fetchone()[0] == 0
+suggestion_columns = {row[1] for row in DB.execute("PRAGMA table_info(suggestions)")}
+assert "attachments_json" in suggestion_columns
+assert DB.execute("SELECT attachments_json FROM suggestions LIMIT 1").fetchone() is None
+assert DB.execute("SELECT COUNT(*) FROM suggestion_upload_limits").fetchone()[0] == 0
+assert DB.execute("SELECT COUNT(*) FROM advertisements").fetchone()[0] == 0
+ad_columns = {row[1] for row in DB.execute("PRAGMA table_info(advertisements)")}
+assert {"title_ar","title_fr","title_en","body_ar","body_fr","body_en","media_url","media_type","target_url","placement","starts_at","ends_at","active","sort_order"}.issubset(ad_columns)
+DB.execute("INSERT INTO advertisements(id,title_ar,media_url,media_type,active) VALUES('ad1','عرض تجريبي','https://res.cloudinary.com/demo/image/upload/sample.jpg','image',1)")
+assert DB.execute("SELECT active FROM advertisements WHERE id='ad1'").fetchone()[0] == 1
 
 assert DB.execute(
     "SELECT sql FROM sqlite_master WHERE type='table' AND name='auth_recovery_codes'"

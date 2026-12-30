@@ -90,7 +90,7 @@ async function cloudinaryUploadAuth(env, resourceType, folder) {
   if(!cloudName||!apiKey||!apiSecret) throw new Error("Cloudinary is not configured: set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.");
   if(!/^[a-z0-9-]{2,80}$/i.test(cloudName)) throw new Error("CLOUDINARY_CLOUD_NAME is invalid");
   if(!["image","video"].includes(resourceType)) throw new Error("Unsupported Cloudinary resource type");
-  if(!["novelty-delices/products","novelty-delices/media"].includes(folder)) throw new Error("Invalid Cloudinary upload folder");
+  if(!["novelty-delices/products","novelty-delices/media","novelty-delices/suggestions"].includes(folder)) throw new Error("Invalid Cloudinary upload folder");
   const timestamp=Math.floor(Date.now()/1000);
   const signature=await cloudinarySignature({folder,timestamp},apiSecret);
   return {cloudName,apiKey,timestamp,folder,signature,resourceType};
@@ -174,7 +174,7 @@ async function route(request, env, origin) {
   // Branch previews share the production API only for public, read-only content.
   // Authentication, orders, review submissions, analytics and every mutation are denied.
   if (isPreviewOrigin(origin)) {
-    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions"].includes(path);
+    const publicRead = request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions","/api/ads"].includes(path);
     const mediaRead = path.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD");
     if (!publicRead && !mediaRead) return fail("This deployment is a read-only preview. Administration and writes are disabled.",403,origin);
   }
@@ -656,8 +656,27 @@ async function route(request, env, origin) {
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
 
+  if (path === "/api/suggestions/upload-auth" && request.method === "GET") {
+    try {
+      const ip=request.headers.get("cf-connecting-ip")||"unknown";
+      const ipHash=b64url(await sha256("suggestion-upload:"+ip));
+      const now=Math.floor(Date.now()/1000);
+      const rate=await env.DB.prepare("SELECT window_started_at,attempts FROM suggestion_upload_limits WHERE ip_hash=?").bind(ipHash).first();
+      if(rate&&now-Number(rate.window_started_at)<3600&&Number(rate.attempts)>=12) return fail("Too many attachment uploads. Try again in an hour.",429,origin);
+      if(!rate||now-Number(rate.window_started_at)>=3600) {
+        await env.DB.prepare("INSERT INTO suggestion_upload_limits(ip_hash,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET window_started_at=excluded.window_started_at,attempts=1").bind(ipHash,now).run();
+      } else {
+        await env.DB.prepare("UPDATE suggestion_upload_limits SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
+      }
+      const resourceType=url.searchParams.get("resource_type")==="video"?"video":"image";
+      const credentials=await cloudinaryUploadAuth(env,resourceType,"novelty-delices/suggestions");
+      return response({ok:true,...credentials},200,origin);
+    } catch(error) {
+      return fail(clean(error?.message||"Suggestion upload authentication is unavailable",240),503,origin);
+    }
+  }
   if (path === "/api/suggestions" && request.method === "GET") {
-    const rows=await env.DB.prepare("SELECT id,name,suggestion_type,message,created_at FROM suggestions WHERE status='approved' ORDER BY created_at DESC LIMIT 50").all();
+    const rows=await env.DB.prepare("SELECT id,name,suggestion_type,message,attachments_json,created_at FROM suggestions WHERE status='approved' ORDER BY created_at DESC LIMIT 50").all();
     return response({items:rows.results},200,origin);
   }
   if (path === "/api/suggestions" && request.method === "POST") {
@@ -665,9 +684,22 @@ async function route(request, env, origin) {
     if(!x) return fail("Invalid suggestion",400,origin);
     const name=clean(x.name,160), message=clean(x.message,2500), type=clean(x.type,40);
     if(!name||!message||!["suggestion","new_product","category","other"].includes(type)) return fail("Name, message and valid suggestion type are required",400,origin);
+    const rawAttachments=Array.isArray(x.attachments)?x.attachments:[];
+    if(rawAttachments.length>4) return fail("A maximum of four attachments is allowed",400,origin);
+    const attachments=[];
+    for(const item of rawAttachments){
+      const mediaType=item?.type==="video"?"video":item?.type==="image"?"image":null;
+      let media;
+      try{media=new URL(String(item?.url||""));}catch{return fail("Invalid attachment URL",400,origin);}
+      if(!mediaType||media.protocol!=="https:"||media.hostname!=="res.cloudinary.com"||
+        !media.pathname.includes("/"+mediaType+"/upload/")||
+        !media.pathname.includes("/novelty-delices/suggestions/"))
+        return fail("Attachments must be uploaded to the NOVELTY suggestions folder",400,origin);
+      attachments.push({url:media.href,type:mediaType});
+    }
     const suggestionId=id();
-    await env.DB.prepare("INSERT INTO suggestions(id,name,email,suggestion_type,message,status) VALUES(?,?,?,?,?,'pending')")
-      .bind(suggestionId,name,clean(x.email,254)||null,type,message).run();
+    await env.DB.prepare("INSERT INTO suggestions(id,name,email,suggestion_type,message,attachments_json,status) VALUES(?,?,?,?,?,?,'pending')")
+      .bind(suggestionId,name,clean(x.email,254)||null,type,message,JSON.stringify(attachments)).run();
     return response({ok:true,id:suggestionId,status:"pending"},201,origin);
   }
   if (path === "/api/admin/suggestions" && request.method === "GET") {
@@ -705,6 +737,58 @@ async function route(request, env, origin) {
     if (!["pending","approved","rejected"].includes(status)) return fail("Invalid review status",400,origin);
     const r=await env.DB.prepare("UPDATE reviews SET status=? WHERE id=?").bind(status,reviewMatch[1]).run();
     return response({ok:true,changes:r.meta.changes},200,origin);
+  }
+
+
+  // Public advertisements: only enabled campaigns within their scheduled dates are visible.
+  if (path === "/api/ads" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT id,title_ar,title_fr,title_en,body_ar,body_fr,body_en,media_url,media_type,target_url,placement,sort_order FROM advertisements WHERE active=1 AND (starts_at IS NULL OR datetime(starts_at)<=datetime('now')) AND (ends_at IS NULL OR datetime(ends_at)>=datetime('now')) ORDER BY sort_order ASC,created_at DESC LIMIT 30").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/ads" && request.method === "GET") {
+    const rows=await env.DB.prepare("SELECT * FROM advertisements ORDER BY sort_order ASC,created_at DESC LIMIT 300").all();
+    return response({items:rows.results},200,origin);
+  }
+  if (path === "/api/admin/ads" && request.method === "POST") {
+    const x=await body(request);
+    if(!x) return fail("Invalid advertisement",400,origin);
+    const title=clean(x.title_ar,180), mediaUrlValue=clean(x.media_url,2000), mediaType=clean(x.media_type,10);
+    let mediaParsed,targetParsed;
+    try{mediaParsed=new URL(mediaUrlValue);}catch{return fail("A valid media URL is required",400,origin);}
+    if(!title||mediaParsed.protocol!=="https:" || !["image","video"].includes(mediaType)) return fail("Arabic title and HTTPS image/video are required",400,origin);
+    const targetUrl=clean(x.target_url,2000);
+    if(targetUrl){try{targetParsed=new URL(targetUrl);}catch{return fail("Invalid advertisement target URL",400,origin);}if(targetParsed.protocol!=="https:")return fail("Advertisement target URL must use HTTPS",400,origin);}
+    const placement=["top","between"].includes(clean(x.placement,20))?clean(x.placement,20):"top";
+    const starts=clean(x.starts_at,40)||null, ends=clean(x.ends_at,40)||null;
+    if(starts && !Number.isFinite(Date.parse(starts)))return fail("Invalid advertisement start date",400,origin);
+    if(ends && !Number.isFinite(Date.parse(ends)))return fail("Invalid advertisement end date",400,origin);
+    if(starts&&ends&&Date.parse(ends)<=Date.parse(starts))return fail("End date must be after start date",400,origin);
+    const adId=id();
+    await env.DB.prepare("INSERT INTO advertisements(id,title_ar,title_fr,title_en,body_ar,body_fr,body_en,media_url,media_type,target_url,placement,starts_at,ends_at,active,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(adId,title,clean(x.title_fr,180),clean(x.title_en,180),clean(x.body_ar,1000),clean(x.body_fr,1000),clean(x.body_en,1000),mediaParsed.href,mediaType,targetParsed?.href||null,placement,starts,ends,x.active===false?0:1,Math.max(0,Math.min(9999,Number(x.sort_order)||0))).run();
+    return response({ok:true,id:adId},201,origin);
+  }
+  const adMatch=path.match(/^\/api\/admin\/ads\/([\w-]+)$/);
+  if(adMatch && request.method==="PUT") {
+    const x=await body(request);
+    if(!x) return fail("Invalid advertisement",400,origin);
+    const title=clean(x.title_ar,180), mediaUrlValue=clean(x.media_url,2000), mediaType=clean(x.media_type,10);
+    let mediaParsed,targetParsed;
+    try{mediaParsed=new URL(mediaUrlValue);}catch{return fail("A valid media URL is required",400,origin);}
+    if(!title||mediaParsed.protocol!=="https:"||!["image","video"].includes(mediaType))return fail("Arabic title and valid HTTPS image/video are required",400,origin);
+    const targetUrl=clean(x.target_url,2000);
+    if(targetUrl){try{targetParsed=new URL(targetUrl);}catch{return fail("Invalid advertisement target URL",400,origin);}if(targetParsed.protocol!=="https:")return fail("Advertisement target URL must use HTTPS",400,origin);}
+    const placement=["top","between"].includes(clean(x.placement,20))?clean(x.placement,20):"top";
+    const starts=clean(x.starts_at,40)||null, ends=clean(x.ends_at,40)||null;
+    if(starts&&!Number.isFinite(Date.parse(starts))||ends&&!Number.isFinite(Date.parse(ends)))return fail("Invalid advertisement schedule",400,origin);
+    if(starts&&ends&&Date.parse(ends)<=Date.parse(starts))return fail("End date must be after start date",400,origin);
+    const result=await env.DB.prepare("UPDATE advertisements SET title_ar=?,title_fr=?,title_en=?,body_ar=?,body_fr=?,body_en=?,media_url=?,media_type=?,target_url=?,placement=?,starts_at=?,ends_at=?,active=?,sort_order=? WHERE id=?")
+      .bind(title,clean(x.title_fr,180),clean(x.title_en,180),clean(x.body_ar,1000),clean(x.body_fr,1000),clean(x.body_en,1000),mediaParsed.href,mediaType,targetParsed?.href||null,placement,starts,ends,x.active===false?0:1,Math.max(0,Math.min(9999,Number(x.sort_order)||0)),adMatch[1]).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
+  }
+  if(adMatch && request.method==="DELETE") {
+    const result=await env.DB.prepare("DELETE FROM advertisements WHERE id=?").bind(adMatch[1]).run();
+    return response({ok:true,changes:result.meta.changes},200,origin);
   }
 
   if (path === "/api/media" && request.method === "GET") {

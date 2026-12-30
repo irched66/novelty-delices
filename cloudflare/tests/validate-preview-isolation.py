@@ -11,7 +11,7 @@ assert "function isPreviewOrigin(origin)" in worker
 guard = worker.index("if (isPreviewOrigin(origin))")
 database_access = worker.index('if (!env.DB) return fail("D1 binding DB is missing",500,origin);', worker.index("async function route"))
 assert guard < database_access, "Preview guard must run before any database-backed route"
-assert 'request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions"].includes(path)' in worker
+assert 'request.method === "GET" && ["/api/products","/api/media","/api/settings","/api/reviews","/api/categories","/api/suggestions","/api/ads"].includes(path)' in worker
 assert 'if (!publicRead && !mediaRead) return fail(' in worker
 assert 'path === "/api/suggestions" && request.method === "GET"' in worker
 assert 'path === "/api/suggestions" && request.method === "POST"' in worker
@@ -24,7 +24,7 @@ assert "UPDATE product_categories SET active=? WHERE id=?" in worker
 
 # The storefront also hides admin tools and blocks all writes in branch previews.
 assert "const PREVIEW_HOST=host!=='novelty-delices.pages.dev' && host.endsWith('.novelty-delices.pages.dev')" in app
-assert "if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories','/api/suggestions'].includes(path)))" in app
+assert "if(PREVIEW_HOST && (method!=='GET'||!['/api/products','/api/media','/api/settings','/api/reviews','/api/categories','/api/suggestions','/api/ads'].includes(path)))" in app
 assert "adminDrawer" not in app, "The public storefront must not contain an embedded administrator runtime"
 assert "if(!PREVIEW_HOST){refreshAnalytics();recordVisit();}" in app
 assert "id==='orderForm'||id==='publicReviewForm'||id==='publicSuggestionForm'" in app

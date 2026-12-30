@@ -681,3 +681,9 @@ textarea::placeholder {
   color: #111111 !important;
   -webkit-text-fill-color: #111111 !important;
 }
+
+
+/* NOVELTY visitor suggestion attachment previews */
+.suggestion-attachments{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
+.suggestion-attachments img,.suggestion-attachments video{display:block;width:min(100%,260px);max-height:220px;object-fit:contain;border-radius:12px;background:#f3f3f3}
+#suggestionFiles{display:block;width:100%;margin-top:8px}

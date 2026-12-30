@@ -562,3 +562,35 @@ textarea::placeholder {
   user-select: none !important;
   -webkit-touch-callout: none;
 }
+
+
+/* Reviews section: high-contrast black typography for readability */
+.reviews-section,
+.reviews-section .section-head,
+.reviews-section .section-head h2,
+.reviews-section .section-head .eyebrow,
+.reviews-section .section-head p,
+.reviews-section .review-form,
+.reviews-section .review-form label,
+.reviews-section .review-form label span,
+.reviews-section .review-list,
+.reviews-section .review-card,
+.reviews-section .review-card strong,
+.reviews-section .review-card p,
+.reviews-section .review-card small,
+.reviews-section .review-empty,
+.reviews-section .review-status {
+  color: #111111 !important;
+}
+.reviews-section .review-form input,
+.reviews-section .review-form select,
+.reviews-section .review-form textarea {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  background: #ffffff !important;
+}
+.reviews-section .review-form button {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.reviews-section .review-stars { color: #9a7020 !important; }

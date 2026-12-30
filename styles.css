@@ -661,3 +661,16 @@ textarea::placeholder {
   color: #9a7020 !important;
   -webkit-text-fill-color: #9a7020 !important;
 }
+
+/* NOVELTY DÉLICES — dynamic advertising campaigns */
+.advertising-section{max-width:1240px;margin:22px auto;padding:0 clamp(16px,4vw,48px)}
+.advertising-section[hidden]{display:none}
+.advertising-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.advertising-card{position:relative;display:grid;grid-template-columns:minmax(110px,34%) 1fr;overflow:hidden;min-height:150px;border:1px solid #e6d8c1;border-radius:18px;background:linear-gradient(120deg,#fffdf8,#f3e9d8);box-shadow:0 12px 30px #3d172010}
+.advertising-card-media{width:100%;height:100%;min-height:150px;object-fit:cover;background:#eee}
+.advertising-card-copy{padding:18px;align-self:center}
+.advertising-card-copy h2{margin:0 0 8px;color:#641c31;font-size:clamp(17px,2vw,23px)}
+.advertising-card-copy p{margin:0;color:#55474c;line-height:1.7;font-size:14px}
+.advertising-card-cta{display:inline-flex;margin-top:12px;padding:8px 13px;border-radius:999px;background:#641c31;color:#fff;font-size:12px;font-weight:700}
+.advertising-card video{max-height:230px}
+@media(max-width:560px){.advertising-section{margin:14px auto;padding:0 14px}.advertising-card{grid-template-columns:1fr}.advertising-card-media{height:190px;max-height:190px}.advertising-card-copy{padding:15px}}

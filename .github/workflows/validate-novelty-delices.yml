@@ -62,5 +62,5 @@ jobs:
         run: python cloudflare/tests/validate-preview-isolation.py
       - name: Verify storefront and administrator remain separated
         run: python cloudflare/tests/validate-storefront-admin-separation.py
-      - name: Validate ImageKit media configuration
+      - name: Validate Cloudinary uploads and legacy media compatibility
         run: python cloudflare/tests/validate-imagekit-media.py

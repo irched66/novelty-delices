@@ -562,3 +562,102 @@ textarea::placeholder {
   user-select: none !important;
   -webkit-touch-callout: none;
 }
+
+
+/* Reviews section: high-contrast black typography for readability */
+.reviews-section,
+.reviews-section .section-head,
+.reviews-section .section-head h2,
+.reviews-section .section-head .eyebrow,
+.reviews-section .section-head p,
+.reviews-section .review-form,
+.reviews-section .review-form label,
+.reviews-section .review-form label span,
+.reviews-section .review-list,
+.reviews-section .review-card,
+.reviews-section .review-card strong,
+.reviews-section .review-card p,
+.reviews-section .review-card small,
+.reviews-section .review-empty,
+.reviews-section .review-status {
+  color: #111111 !important;
+}
+.reviews-section .review-form input,
+.reviews-section .review-form select,
+.reviews-section .review-form textarea {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  background: #ffffff !important;
+}
+.reviews-section .review-form button {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.reviews-section .review-stars { color: #9a7020 !important; }
+
+
+/* Site statistics: white figures and labels on a dark panel for clear contrast. */
+.site-stats {
+  background: #0b2038 !important;
+  border-block-color: rgba(216,182,110,.28) !important;
+}
+.site-stats strong,
+.site-stats span {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+
+/* Language selector: show Arabic, French and English in white. */
+#language,
+.site-header .head-actions #language {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background: #102d49 !important;
+  border: 1px solid #e8c77d !important;
+}
+#language option {
+  color: #ffffff !important;
+  background: #102d49 !important;
+}
+
+
+/* Improve readability of the event planner introduction. */
+.planner-intro p[data-plan-key="intro"]{
+  color:#111111!important;
+  -webkit-text-fill-color:#111111!important;
+}
+
+
+/* Keep the event planner guidance note readable in black. */
+#plannerHint.planner-note{
+  color:#111111!important;
+  -webkit-text-fill-color:#111111!important;
+}
+
+
+/* Final review-section override: every visible text element is black. */
+.reviews-section,
+.reviews-section * {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+}
+.reviews-section input,
+.reviews-section select,
+.reviews-section textarea {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  background: #ffffff !important;
+  caret-color: #111111 !important;
+}
+.reviews-section input::placeholder,
+.reviews-section textarea::placeholder {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  opacity: 1 !important;
+}
+.reviews-section .review-stars,
+.reviews-section .review-stars * {
+  color: #9a7020 !important;
+  -webkit-text-fill-color: #9a7020 !important;
+}

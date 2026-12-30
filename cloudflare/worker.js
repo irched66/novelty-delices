@@ -658,6 +658,16 @@ async function route(request, env, origin) {
 
   if (path === "/api/suggestions/upload-auth" && request.method === "GET") {
     try {
+      const ip=request.headers.get("cf-connecting-ip")||"unknown";
+      const ipHash=b64url(await sha256("suggestion-upload:"+ip));
+      const now=Math.floor(Date.now()/1000);
+      const rate=await env.DB.prepare("SELECT window_started_at,attempts FROM suggestion_upload_limits WHERE ip_hash=?").bind(ipHash).first();
+      if(rate&&now-Number(rate.window_started_at)<3600&&Number(rate.attempts)>=12) return fail("Too many attachment uploads. Try again in an hour.",429,origin);
+      if(!rate||now-Number(rate.window_started_at)>=3600) {
+        await env.DB.prepare("INSERT INTO suggestion_upload_limits(ip_hash,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET window_started_at=excluded.window_started_at,attempts=1").bind(ipHash,now).run();
+      } else {
+        await env.DB.prepare("UPDATE suggestion_upload_limits SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
+      }
       const resourceType=url.searchParams.get("resource_type")==="video"?"video":"image";
       const credentials=await cloudinaryUploadAuth(env,resourceType,"novelty-delices/suggestions");
       return response({ok:true,...credentials},200,origin);

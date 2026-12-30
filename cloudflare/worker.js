@@ -74,6 +74,17 @@ function imageKitError(data, status) {
   const message=clean(data?.message||data?.help||"ImageKit upload failed",300);
   return "ImageKit HTTP "+status+": "+message;
 }
+async function imageKitUploadAuth(env) {
+  const privateKey=String(env.IMAGEKIT_PRIVATE_KEY||"").trim();
+  const publicKey=String(env.IMAGEKIT_PUBLIC_KEY||"").trim();
+  if (!privateKey || !publicKey) throw new Error("ImageKit upload authentication is not configured: check the NOVELTY private and public keys.");
+  const token=crypto.randomUUID();
+  const expire=Math.floor(Date.now()/1000)+30*60;
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(privateKey),{name:"HMAC",hash:"SHA-1"},false,["sign"]);
+  const signatureBytes=new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(token+expire)));
+  const signature=Array.from(signatureBytes,b=>b.toString(16).padStart(2,"0")).join("");
+  return {token,expire,signature,publicKey};
+}
 async function uploadToImageKit(file, env) {
   if (!env.IMAGEKIT_PRIVATE_KEY || !env.IMAGEKIT_URL_ENDPOINT)
     throw new Error("ImageKit is not configured: add IMAGEKIT_PRIVATE_KEY and IMAGEKIT_URL_ENDPOINT to Worker secrets");
@@ -395,6 +406,15 @@ async function route(request, env, origin) {
   if (path.startsWith("/api/admin/") && !isAdmin) return fail("Authentication required",401,origin);
 
 
+  if (path === "/api/admin/imagekit/upload-auth" && request.method === "GET") {
+    try {
+      const credentials=await imageKitUploadAuth(env);
+      return response({ok:true,...credentials},200,origin);
+    } catch(error) {
+      return fail(clean(error?.message||"ImageKit upload authentication is unavailable",240),503,origin);
+    }
+  }
+
   // Safe, read-only ImageKit credential diagnostic. Requires an authenticated admin session.
   if (path === "/api/admin/imagekit/auth-check" && request.method === "GET") {
     if (!env.IMAGEKIT_PRIVATE_KEY) return response({ok:false,configured:false,message:"IMAGEKIT_PRIVATE_KEY is missing"},503,origin);
@@ -681,6 +701,20 @@ async function route(request, env, origin) {
     const r=await env.DB.prepare("UPDATE media SET status=? WHERE id=?").bind(status,mediaStatusMatch[1]).run();
     return response({ok:true,changes:r.meta.changes},200,origin);
   }
+  if (path === "/api/admin/media/register-upload" && request.method === "POST") {
+    const x=await body(request);
+    const fileId=clean(x?.file_id,200), mediaType=clean(x?.media_type,10);
+    let parsed;
+    try { parsed=new URL(String(x?.url||"")); } catch { return fail("ImageKit returned an invalid media URL",400,origin); }
+    if (!fileId || !["image","video"].includes(mediaType) || parsed.protocol!=="https:" ||
+        parsed.hostname.toLowerCase()!=="ik.imagekit.io" || !parsed.pathname.startsWith("/noveltydelices/")) {
+      return fail("A valid NOVELTY ImageKit file ID, URL and media type are required",400,origin);
+    }
+    const mediaId=id(), storageRef="ikfile:"+fileId+"|"+parsed.href;
+    await env.DB.prepare("INSERT INTO media(id,file_key,media_type,status) VALUES(?,?,?,'pending')").bind(mediaId,storageRef,mediaType).run();
+    return response({ok:true,id:mediaId,status:"pending",url:parsed.href},201,origin);
+  }
+
   if (path === "/api/admin/media" && request.method === "POST") {
     const x=await body(request); if (!x) return fail("Invalid media metadata",400,origin);
     const key=clean(x.file_key,2000), type=clean(x.media_type,30);

@@ -674,3 +674,10 @@ textarea::placeholder {
 .advertising-card-cta{display:inline-flex;margin-top:12px;padding:8px 13px;border-radius:999px;background:#641c31;color:#fff;font-size:12px;font-weight:700}
 .advertising-card video{max-height:230px}
 @media(max-width:560px){.advertising-section{margin:14px auto;padding:0 14px}.advertising-card{grid-template-columns:1fr}.advertising-card-media{height:190px;max-height:190px}.advertising-card-copy{padding:15px}}
+
+
+/* GPS privacy guidance: keep the location-permission explanation black and readable. */
+.location-tools .location-status {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+}

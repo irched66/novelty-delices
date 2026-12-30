@@ -1,0 +1,16 @@
+name = "novelty-delices-api"
+main = "worker.js"
+compatibility_date = "2026-12-20"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "novelty-delices"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "novelty-delices-media"
+
+[vars]
+ALLOWED_ORIGINS = "https://novelty-delices.onrender.com"

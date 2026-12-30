@@ -422,24 +422,45 @@ if(novaLauncher){
 })();
 
 
-/* PUBLIC SUGGESTIONS — every submission is stored as pending until admin approval. */
+/* PUBLIC SUGGESTIONS — optional media attachments are held for admin approval. */
 (()=>{
  const form=document.querySelector('#publicSuggestionForm');
  const status=document.querySelector('#suggestionFormStatus');
  if(!form||!status)return;
+ async function uploadSuggestionFile(file){
+  const video=file.type.startsWith('video/');
+  const resourceType=video?'video':'image';
+  const auth=await window.NOVELTY_API.request('/api/suggestions/upload-auth?resource_type='+resourceType);
+  const body=new FormData();
+  body.append('file',file);body.append('api_key',auth.apiKey);body.append('timestamp',String(auth.timestamp));
+  body.append('folder',auth.folder);body.append('signature',auth.signature);
+  const response=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(auth.cloudName)+'/'+resourceType+'/upload',{method:'POST',body});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.secure_url)throw new Error('تعذر رفع المرفق إلى Cloudinary: '+(result.error?.message||'HTTP '+response.status));
+  return {url:String(result.secure_url),type:resourceType};
+ }
  form.addEventListener('submit',async event=>{
   event.preventDefault();
-  const submit=form.querySelector('[type="submit"]');
+  const submit=form.querySelector('[type="submit]');
   if(submit?.disabled)return;
-  const data=new FormData(form);
+  const data=new FormData(form), files=Array.from(form.querySelector('#suggestionFiles')?.files||[]);
   const payload={name:String(data.get('name')||'').trim(),email:String(data.get('email')||'').trim(),type:String(data.get('type')||'suggestion'),message:String(data.get('message')||'').trim()};
-  if(submit){submit.disabled=true;submit.textContent='جارٍ الإرسال…';}
+  if(files.length>4){status.textContent='يمكن إرفاق 4 ملفات كحد أقصى.';status.classList.add('error');return;}
+  for(const file of files){
+   const video=file.type.startsWith('video/'), image=file.type.startsWith('image/');
+   if(!video&&!image){status.textContent='نوع ملف غير مدعوم. استخدم صورة أو فيديو فقط.';status.classList.add('error');return;}
+   if((video&&file.size>40*1024*1024)||(image&&file.size>10*1024*1024)){status.textContent='حجم أحد الملفات يتجاوز الحد المسموح.';status.classList.add('error');return;}
+  }
+  if(submit){submit.disabled=true;submit.textContent='جارٍ إرسال الفكرة والمرفقات…';}
+  status.textContent='جارٍ تجهيز المرفقات…';status.classList.remove('error');
   try{
    const api=window.NOVELTY_API;if(!api?.request)throw new Error('الخدمة غير متاحة');
+   const attachments=[];
+   for(const file of files)attachments.push(await uploadSuggestionFile(file));
+   payload.attachments=attachments;
    const result=await api.request('/api/suggestions',{method:'POST',body:JSON.stringify(payload)});
    if(!result?.ok||result.status!=='pending')throw new Error('لم يؤكد الخادم استلام الاقتراح');
-   form.reset();status.textContent='شكراً لكم! حُفظ اقتراحكم وهو قيد مراجعة المشرف، ولن يظهر للزوار قبل الموافقة.';
-   status.classList.remove('error');
+   form.reset();status.textContent='شكراً لكم! وصل اقتراحكم ومرفقاته إلى المشرف للمراجعة، ولن يظهر للزوار قبل الموافقة.';
   }catch(error){status.textContent='تعذر إرسال الاقتراح: '+error.message;status.classList.add('error');}
   finally{if(submit){submit.disabled=false;submit.textContent='إرسال للمراجعة';}}
  });

@@ -634,3 +634,30 @@ textarea::placeholder {
   color:#111111!important;
   -webkit-text-fill-color:#111111!important;
 }
+
+
+/* Final review-section override: every visible text element is black. */
+.reviews-section,
+.reviews-section * {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+}
+.reviews-section input,
+.reviews-section select,
+.reviews-section textarea {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  background: #ffffff !important;
+  caret-color: #111111 !important;
+}
+.reviews-section input::placeholder,
+.reviews-section textarea::placeholder {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  opacity: 1 !important;
+}
+.reviews-section .review-stars,
+.reviews-section .review-stars * {
+  color: #9a7020 !important;
+  -webkit-text-fill-color: #9a7020 !important;
+}

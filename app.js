@@ -86,7 +86,7 @@ function renderMedia(){
   media.forEach(item=>{
     const url=String(item.url||'').trim();if(!url)return;
     const type=String(item.type||'').toLowerCase();
-    const isVideo=type.startsWith('video')||/\\/video\\/upload\\//i.test(url)||/\\.(mp4|webm|mov)(?:[?#]|$)/i.test(url);
+    const isVideo=type.startsWith('video')||/\/video\/upload\//i.test(url)||/\.(mp4|webm|mov)(?:[?#]|$)/i.test(url);
     const tile=document.createElement('div');tile.className='media-tile'+(isVideo?' media-video-tile':'');
     if(isVideo){
       const video=document.createElement('video');video.controls=true;video.playsInline=true;
